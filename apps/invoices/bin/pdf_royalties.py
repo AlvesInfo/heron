@@ -1,4 +1,3 @@
-# pylint: disable=E0401
 """
 FR : Module de génération des factures de Royalties en pdf
 EN : Module for generating invoices Royalties in pdf
@@ -20,8 +19,6 @@ from django.db import connection
 from weasyprint import HTML
 from weasyprint.text.fonts import FontConfiguration
 
-from apps.invoices.bin.conf import DOMAIN
-from apps.invoices.bin.pdf_url_fetcher import static_url_fetcher
 from apps.invoices.models import SaleInvoice
 from apps.invoices.sql_files.sq_royalties import SQL_HEADER, SQL_RESUME_HEADER
 
@@ -54,7 +51,7 @@ def invoice_royalties_pdf(uuid_invoice: UUID, pdf_path: Path) -> None:
             "invoices": invoices,
             "headers": headers,
             "resume": resume,
-            "domain": DOMAIN,
+            "domain": settings.PDF_STATIC_DOMAIN,
             "logo": str(invoices[0].signboard.logo_signboard).replace("logos/", ""),
         }
         content = render_to_string("invoices/pdf_royalties.html", context)
