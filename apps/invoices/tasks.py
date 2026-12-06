@@ -23,6 +23,7 @@ from django.db.models import Count
 
 from apps.core.bin.clean_celery import clean_memory
 from apps.core.exceptions import EmailException
+from apps.core.functions.functions_postgresql import close_thread_db_connections
 from apps.core.functions.functions_setups import settings
 from apps.core.functions.functions_utilitaires import iter_slice
 from apps.core.models import SSEProgress
@@ -126,6 +127,7 @@ def launch_invoices_insertions(
     return {"launch_invoices_insertions : ": f"{time.time() - start_initial} s"}
 
 
+@close_thread_db_connections
 def launch_celery_pdf_launch(user_pk: str, job_id: str):
     """Main pour lancement de la génération des pdf avec Celery.
 
@@ -264,6 +266,7 @@ def launch_generate_pdf_invoices(cct: str, num_file: str, user_pk: int, job_id: 
     return {"Generation facture pdf : ": f"cct : {cct!s} - {time.time() - start_initial} s"}
 
 
+@close_thread_db_connections
 def launch_celery_facturx_launch(user_pk: str, job_id: str):
     """Main pour lancement de la génération des Factur-X avec Celery.
 

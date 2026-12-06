@@ -21,6 +21,7 @@ from celery import group
 from django.db import close_old_connections, transaction
 from psycopg2 import sql
 
+from apps.core.functions.functions_postgresql import close_thread_db_connections
 from apps.core.functions.functions_setups import connection, connections, settings
 from apps.core.functions.functions_utilitaires import encoding_detect
 from apps.core.models import SSEProgress
@@ -439,6 +440,7 @@ def have_files():
     return bool(get_files_celery())
 
 
+@close_thread_db_connections
 def celery_import_launch(user_pk: int, job_id: str):
     """Main pour lancement de l'import avec Celery."""
     active_action = None
@@ -520,6 +522,7 @@ def celery_import_launch(user_pk: int, job_id: str):
             active_action.save()
 
 
+@close_thread_db_connections
 def import_launch_bbgr(function_name: str, user_pk: int, job_id: str):
     """Main pour lancement de l'import."""
     active_action = None
@@ -599,6 +602,7 @@ def import_launch_bbgr(function_name: str, user_pk: int, job_id: str):
             active_action.save()
 
 
+@close_thread_db_connections
 def import_launch_subscriptions(
     task_to_launch: str, dte_d: str, dte_f: str, user: User, job_id: str
 ):

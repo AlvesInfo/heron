@@ -110,12 +110,11 @@ post_generic_dict: dict[str, sql.Composable] = {
           from (
             select
                 "uuid_identification",
-                "supplier"
+                string_agg(distinct "supplier", ', ' order by "supplier") as "supplier"
               from "edi_ediimport" ee
              where "flow_name" = 'Generique'
                and "uuid_identification" = %(uuid_identification)s
-             group by "uuid_identification",
-                "supplier"
+             group by "uuid_identification"
           ) sup
         where dt."uuid_identification" = sup."uuid_identification"
           and ("valid" = false or "valid" isnull)

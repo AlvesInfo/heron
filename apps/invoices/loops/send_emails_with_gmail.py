@@ -5,6 +5,7 @@ import time
 from celery import group
 from django.db import transaction
 
+from apps.core.functions.functions_postgresql import close_thread_db_connections
 from apps.core.models import SSEProgress
 from apps.parameters.bin.core import get_action
 from apps.parameters.models import ActionInProgress
@@ -12,6 +13,7 @@ from heron import celery_app
 from heron.loggers import LOGGER_EMAIL
 
 
+@close_thread_db_connections
 def send_invoices_emails_gmail(user: int, job_id: str):
     """Envoi en masse des emails par gmail."""
     result = ""

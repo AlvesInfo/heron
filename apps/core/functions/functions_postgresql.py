@@ -3,12 +3,33 @@
 (connexion psycopg2 ou connexion Django) et lecture de requêtes depuis des fichiers sql.
 """
 
+import functools
+import threading
 from pathlib import Path
 
 import psycopg2
 from django.conf import settings
+from django.db import connections
 
 from heron.loggers import LOGGER_DJANGO
+
+
+def close_thread_db_connections(func):
+    """Décorateur des cibles de threading.Thread : ferme les connexions DB du thread à la fin.
+
+    Un thread terminé sans fermeture garde son backend pgbouncer (mode session) et sature le pool.
+    Sans effet dans le thread principal (appel direct, tests, worker Celery).
+    """
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        finally:
+            if threading.current_thread() is not threading.main_thread():
+                connections.close_all()
+
+    return wrapper
 
 
 def query_execute(cnx, sql_requete=None, params=None):

@@ -29,6 +29,7 @@ from pydantic import BaseModel, field_validator
 
 from apps.core.validations.djantic_compat import schema_config
 from apps.core.validations.pydantic_validators_base import (
+    GeneriqueObligatoires,
     TvaEyeConfor,
     TvaGenerique,
     TvaInterson,
@@ -113,7 +114,7 @@ SCHEMA_DEFINITIONS: dict[str, SchemaDefinition] = {
             "delivery_date": datetime.datetime,
         },
         BASE_COLUMNS,
-        (TvaGenerique,),
+        (TvaGenerique, GeneriqueObligatoires),
         default_date_fields=("acuitis_order_date", "delivery_date"),
         doc="Generique",
     ),

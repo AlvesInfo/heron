@@ -19,9 +19,11 @@ from uuid import UUID
 
 from celery import shared_task
 from django.db import transaction
+from django.utils import timezone
 
 from apps.core.bin.clean_celery import clean_memory
 from apps.core.models import SSEProgress
+from apps.data_flux.models import Trace
 from apps.edi.bin.edi_post_processing_pool import (
     edi_trace_supplier_insert,
     post_processing_all,
@@ -166,6 +168,7 @@ def launch_suppliers_import(process_objects, user_pk, job_id=None):
     dans les répertoires de processing/suppliers_invoices_files.
     """
     start_initial = time.time()
+    started_at = timezone.now()
 
     error = False
     trace = None
@@ -199,6 +202,14 @@ def launch_suppliers_import(process_objects, user_pk, job_id=None):
     finally:
         # Vérifier trace.errors car la fonction ne propage pas les exceptions
         has_error = error or (trace and trace.errors)
+
+        if error and trace is None:
+            # la fonction d'import a levé après avoir créé sa trace : sans cela elle reste invisible
+            trace = (
+                Trace.objects.filter(file_name=file.name, created_at__gte=started_at)
+                .order_by("-id")
+                .first()
+            )
 
         _close_import_trace(trace, error)
 
