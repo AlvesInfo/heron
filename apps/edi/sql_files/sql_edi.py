@@ -120,7 +120,8 @@ post_edi_dict: dict[str, sql.Composable] = {
         """
         update "data_flux_trace" dt
         set "trace_name" = left(
-                                "trace_name" || sup."supplier" || ' - ' ||sup."third_party_num",
+                                "trace_name" || coalesce(sup."supplier", '') || ' - '
+                                || coalesce(sup."third_party_num", ''),
                                 160
                             )
           from (

@@ -16,7 +16,7 @@ from decimal import Decimal
 from types import UnionType
 from typing import Annotated, Any, Union, get_args, get_origin
 
-from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator
 
 from apps.core.functions.functions_utilitaires import get_decimal, get_zero_decimal
 
@@ -346,6 +346,53 @@ class TvaEyeConfor(BaseModel):
         """Convertit le taux de TVA Eye Confort exprimé en pourcentage."""
         if "%" in value:
             value = Decimal(f"{value.replace('%', '.')}") / Decimal(100)
+
+        return value
+
+
+# Colonnes obligatoires du fichier générique : champ du modèle -> libellé du message d'erreur
+GENERIQUE_OBLIGATOIRES = {
+    "supplier": "le fournisseur",
+    "supplier_ident": "le siret fournisseur",
+    "code_maison": "le code maison",
+    "invoice_type": "la nature de facture",
+    "reference_article": "la référence article",
+    "libelle": "le libellé",
+    "qty": "la quantité",
+}
+
+
+def _is_blank(value) -> bool:
+    """Vrai pour une valeur absente, vide ou "None" (cellule vide lue depuis un fichier)."""
+    return value is None or str(value).strip() in {"", "None"}
+
+
+class GeneriqueObligatoires(BaseModel):
+    """Refuse une ligne du fichier générique dont une colonne obligatoire est vide.
+
+    Un fichier peut contenir plusieurs fournisseurs et maisons : une valeur manquante n'est
+    jamais déduite des autres lignes.
+    """
+
+    @model_validator(mode="before")
+    @classmethod
+    def colonnes_vides(cls, data):
+        """Remet à None les colonnes obligatoires vides ou absentes, avant les conversions.
+
+        Sans cela une quantité vide serait convertie en 0 et passerait pour renseignée.
+        """
+        if isinstance(data, dict):
+            vides = [name for name in GENERIQUE_OBLIGATOIRES if _is_blank(data.get(name))]
+            data = {**data, **dict.fromkeys(vides)}
+
+        return data
+
+    @field_validator(*GENERIQUE_OBLIGATOIRES, mode="before", check_fields=False)
+    @classmethod
+    def colonnes_obligatoires(cls, value, info: ValidationInfo):
+        """Lève une erreur de validation si la colonne obligatoire est vide."""
+        if _is_blank(value):
+            raise ValueError(f"{GENERIQUE_OBLIGATOIRES[info.field_name]} est obligatoire")
 
         return value
 
