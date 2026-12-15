@@ -12,19 +12,67 @@ created by: Paulo ALVES
 modified at: 2023-03-03
 modified by: Paulo ALVES
 """
+from datetime import date
 from typing import AnyStr, Dict
 from uuid import UUID, uuid4
 
 from psycopg2 import sql
+from django.db import transaction
+from django.db.models import Count, Sum
 from django.utils import timezone
 
 from apps.core.functions.functions_setups import connection
 from apps.core.functions.functions_postgresql import query_execute
+from apps.core.models import ChangesTrace
 from apps.data_flux.trace import get_trace
+from apps.edi.models import EdiImport
 from heron.loggers import LOGGER_EDI
 from apps.users.models import User
 from apps.compta.bin.generate_ca import set_ca
 from apps.invoices.sql_files.sql_subscriptions import SQL_SUBSCRIPTIONS
+
+SUBSCRIPTION_FLOWS = ("ROYALTIES", "MEULEUSE", "PUBLICITE", "PRESTATIONS")
+
+
+def delete_subscriptions(dte_d: str, dte_f: str, user, origin: str, flow_names=SUBSCRIPTION_FLOWS):
+    """Supprime les abonnements de la période et trace chaque type supprimé dans core_changestrace
+    :param dte_d: Date de début de période au format texte isoformat
+    :param dte_f: Date de fin de période au format texte isoformat
+    :param user: Utilisateur (ou son uuid_identification) à l'origine de la suppression
+    :param origin: action à l'origine de la suppression (reset, régénération...)
+    :param flow_names: types d'abonnements à supprimer
+    :return: dict du nombre de lignes supprimées par type d'abonnement (types absents omis)
+    """
+    period = (date.fromisoformat(dte_d), date.fromisoformat(dte_f))
+    deleted = {}
+
+    with transaction.atomic():
+        for flow_name in flow_names:
+            rows = EdiImport.objects.filter(flow_name=flow_name, invoice_date__range=period)
+            stats = rows.aggregate(lignes=Count("pk"), montant_ht=Sum("net_amount"))
+
+            if not stats["lignes"]:
+                continue
+
+            if not isinstance(user, User):
+                user = User.objects.get(uuid_identification=user)
+
+            before = {"flow_name": flow_name, "dte_d": dte_d, "dte_f": dte_f, **stats}
+            ChangesTrace.objects.create(
+                action_type=ChangesTrace.DELETE,
+                function_name=origin,
+                action_by=user,
+                before=before,
+                after={**before, "delete": True},
+                difference={"delete": True},
+                model_name=EdiImport._meta.model_name,
+                model=str(EdiImport._meta.model),
+                db_table=EdiImport._meta.db_table,
+            )
+            rows.delete()
+            deleted[flow_name] = stats["lignes"]
+
+    return deleted
 
 
 def set_invoice_amounts(flow_name: str):
@@ -76,6 +124,10 @@ def set_data(dte_d: AnyStr, dte_f: AnyStr, user_uuid: UUID, flow_name: Dict):
     :return:
     """
     set_ca(dte_d, dte_f, user_uuid)
+    # Une régénération remplace les abonnements déjà générés de la période (suppression tracée)
+    delete_subscriptions(
+        dte_d, dte_f, user_uuid, f"Régénération des abonnements {flow_name}", (flow_name,)
+    )
     rows = query_execute(
         connection,
         SQL_SUBSCRIPTIONS,

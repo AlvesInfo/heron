@@ -7,6 +7,7 @@ from django.db import connection
 from django.db.models import Count
 from django.shortcuts import render, redirect, reverse
 from django.contrib import messages
+from django.utils import timezone
 
 from heron.loggers import LOGGER_VIEWS
 from apps.core.functions.functions_http_response import response_file, CONTENT_TYPE_EXCEL
@@ -15,13 +16,36 @@ from apps.compta.excel_outputs.output_excel_sales_cosium import excel_sales_cosi
 from apps.compta.excel_outputs.output_excel_ca_cosium import excel_ca_cosium
 from apps.compta.models import CaClients
 from apps.compta.models import VentesCosium
-from apps.edi.models import EdiImport
+from apps.data_flux.trace import get_trace
+from apps.edi.bin.invoices_subsricptions import delete_subscriptions
 from apps.compta.bin.generate_ca import set_ca
 from apps.compta.imports.import_ventes_cosium import (
     force_update_sales,
     set_cct_ventes,
     update_exchange_rates,
 )
+
+
+def _trace_reset(request, trace_name: str, dte_d: str, dte_f: str):
+    """Supprime les abonnements de la période (une trace core_changestrace par type supprimé),
+    puis trace le reset lui-même dans data_flux_trace
+    :param request: Request Django
+    :param trace_name: nom du reset
+    :param dte_d: Date de début de période au format texte isoformat
+    :param dte_f: Date de fin de période au format texte isoformat
+    """
+    deleted = delete_subscriptions(dte_d, dte_f, request.user, trace_name)
+    detail = ", ".join(f"{flow} : {rows} lignes" for flow, rows in deleted.items()) or "aucun"
+    trace = get_trace(
+        trace_name,
+        "",
+        "compta",
+        "reset_compta",
+        f"Période du {dte_d} au {dte_f}. Abonnements supprimés : {detail}",
+    )
+    trace.created_by = request.user
+    trace.final_at = timezone.now()
+    trace.save()
 
 
 def export_sales_cosium(request):
@@ -129,18 +153,7 @@ def reset_exhange_rates_in_sales(request):
             update_exchange_rates(dte_d, dte_f)
             set_ca(dte_d, dte_f, request.user.uuid_identification)
 
-            # Reset des Abonnements
-            date_debut = pendulum.parse(dte_d)
-            date_fin = pendulum.parse(dte_f)
-            EdiImport.objects.filter(
-                invoice_date__range=(date_debut, date_fin),
-                flow_name__in=[
-                    "ROYALTIES",
-                    "MEULEUSE",
-                    "PUBLICITE",
-                    "PRESTATIONS",
-                ],
-            ).delete()
+            _trace_reset(request, "Reset des taux de change", dte_d, dte_f)
             message = (
                 "Attention, Tous les abonnements, Royalties, Meuleuse, Publicité et Prestations, "
                 "ont été supprimés, vous devez les regénérer manuellement !"
@@ -171,18 +184,7 @@ def reset_sales(request):
             force_update_sales(dte_d, dte_f)
             set_ca(dte_d, dte_f, request.user.uuid_identification)
 
-            # Reset des Abonnements
-            date_debut = pendulum.parse(dte_d)
-            date_fin = pendulum.parse(dte_f)
-            EdiImport.objects.filter(
-                invoice_date__range=(date_debut, date_fin),
-                flow_name__in=[
-                    "ROYALTIES",
-                    "MEULEUSE",
-                    "PUBLICITE",
-                    "PRESTATIONS",
-                ],
-            ).delete()
+            _trace_reset(request, "Reset des ventes Cosium", dte_d, dte_f)
 
             return redirect("compta:export_sales_cosium")
 
@@ -217,19 +219,10 @@ def reset_ca(request):
             # Update des taux de change dans les ventes
             update_exchange_rates(dte_d, dte_f)
 
-            # Reset des Abonnements
             date_debut = pendulum.parse(dte_d)
             date_fin = pendulum.parse(dte_f)
             CaClients.objects.filter(date_ca__range=(date_debut, date_fin)).delete()
-            EdiImport.objects.filter(
-                invoice_date__range=(date_debut, date_fin),
-                flow_name__in=[
-                    "ROYALTIES",
-                    "MEULEUSE",
-                    "PUBLICITE",
-                    "PRESTATIONS",
-                ],
-            ).delete()
+            _trace_reset(request, "Reset du chiffre d'affaires Cosium", dte_d, dte_f)
             set_ca(dte_d, dte_f, request.user.uuid_identification)
 
             return redirect("compta:export_ca_cosium")

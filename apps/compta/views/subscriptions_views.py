@@ -99,13 +99,11 @@ def royalties_launch(request):
                 set_message(request, 50, text_error_familly)
                 return JsonResponse({"success": False, "error": text_error_familly})
 
-            have_subs = get_have_subscriptions("ROYALTIES", dte_d, dte_f)
+            have_subs = get_have_subscriptions("ROYALTIES", dte_d, dte_f, edi=False)
 
             if have_subs:
                 message = (
-                    "Les Royalties pour cette période ont déjà été générées!. "
-                    "Si vous souhaitez en ajouter, "
-                    "supprimez les Royalties et refaite la génération."
+                    "Les Royalties pour cette période ont déjà été générées, la période est déjà facturée !"
                 )
                 set_message(request, 50, message)
                 return JsonResponse({"success": False, "error": message})
@@ -215,13 +213,11 @@ def meuleuse_launch(request):
                 set_message(request, 50, text_error_familly)
                 return JsonResponse({"success": False, "error": text_error_familly})
 
-            have_subs = get_have_subscriptions("MEULEUSE", dte_d, dte_f)
+            have_subs = get_have_subscriptions("MEULEUSE", dte_d, dte_f, edi=False)
 
             if have_subs:
                 message = (
-                    "Les redevances Meuleuses pour cette période ont déjà été générées!. "
-                    "Si vous souhaitez en ajouter, "
-                    "supprimez les redevances Meuleuses et refaite la génération."
+                    "Les redevances Meuleuses pour cette période ont déjà été générées, la période est déjà facturée !"
                 )
                 set_message(request, 50, message)
 
@@ -331,13 +327,11 @@ def publicity_launch(request):
 
                 return JsonResponse({"success": False, "error": text_error_familly})
 
-            have_subs = get_have_subscriptions("PUBLICITE", dte_d, dte_f)
+            have_subs = get_have_subscriptions("PUBLICITE", dte_d, dte_f, edi=False)
 
             if have_subs:
                 message = (
-                    "Les redevances de Publicité pour cette période ont déjà été générées!. "
-                    "Si vous souhaitez en ajouter, "
-                    "supprimez les redevances de Publicité et refaite la génération."
+                    "Les redevances de Publicité pour cette période ont déjà été générées, la période est déjà facturée !"
                 )
                 set_message(request, 50, message)
 
@@ -448,13 +442,11 @@ def services_launch(request):
 
                 return JsonResponse({"success": False, "error": text_error_familly})
 
-            have_subs = get_have_subscriptions("PRESTATIONS", dte_d, dte_f)
+            have_subs = get_have_subscriptions("PRESTATIONS", dte_d, dte_f, edi=False)
 
             if have_subs:
                 message = (
-                    "Les Abonnements de Prestations pour cette période ont déjà été générés!. "
-                    "Si vous souhaitez en ajouter, "
-                    "supprimez les Abonnements de Prestations et refaite la génération."
+                    "Les Abonnements de Prestations pour cette période ont déjà été générés, la période est déjà facturée !"
                 )
                 set_message(request, 50, message)
 

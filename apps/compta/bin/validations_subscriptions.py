@@ -34,11 +34,14 @@ from psycopg2 import sql
 from django.db import connection
 
 
-def get_have_subscriptions(flow_name: AnyStr, dte_d: AnyStr, dte_f: AnyStr) -> bool:
+def get_have_subscriptions(
+    flow_name: AnyStr, dte_d: AnyStr, dte_f: AnyStr, edi: bool = True
+) -> bool:
     """Vérifie s'il y a des abonnements existants pour la période
     :param flow_name: flow_name à vérifier
     :param dte_d: Date de début de période au format texte isoformat
     :param dte_f: Date de fin de période au format texte isoformat
+    :param edi: False pour ne regarder que les factures (les imports sont remplacés à la génération)
     :return:
     """
     with connection.cursor() as cursor:
@@ -48,6 +51,7 @@ def get_have_subscriptions(flow_name: AnyStr, dte_d: AnyStr, dte_f: AnyStr) -> b
                 SELECT 1 FROM edi_ediimport
                 WHERE flow_name = %(flow_name)s
                 AND invoice_date BETWEEN %(dte_d)s AND %(dte_f)s
+                AND %(edi)s
             ) 
             OR EXISTS (
                 SELECT 1 
@@ -58,7 +62,10 @@ def get_have_subscriptions(flow_name: AnyStr, dte_d: AnyStr, dte_f: AnyStr) -> b
             ) AS data_exists;
             """
         )
-        cursor.execute(sql_subscriptions, {"flow_name": flow_name, "dte_d": dte_d, "dte_f": dte_f})
+        cursor.execute(
+            sql_subscriptions,
+            {"flow_name": flow_name, "dte_d": dte_d, "dte_f": dte_f, "edi": edi},
+        )
 
         return cursor.fetchone()[0]
 
