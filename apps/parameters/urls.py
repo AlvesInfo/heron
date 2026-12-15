@@ -35,6 +35,8 @@ from apps.parameters.views import (
     EmailList,
     EmailCreate,
     EmailUpdate,
+    # BILLING PERIOD
+    billing_period_update,
     # EXCHANGE RATE
     period_select_exchange,
     ExchangesList,
@@ -149,6 +151,11 @@ urlpatterns = [
     ],
     # EXCHANGE RATE
     *[
+        path(
+            "billing_period_update/",
+            billing_period_update,
+            name="billing_period_update",
+        ),
         path(
             "period_select_exchange/",
             period_select_exchange,

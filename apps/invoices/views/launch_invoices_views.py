@@ -24,10 +24,10 @@ from django.shortcuts import render, redirect, reverse, HttpResponse
 from django.contrib import messages
 from django.http import JsonResponse
 from django.db.models import Q, Count
-from django.utils import timezone
 from django.db import transaction
 
 from heron.loggers import LOGGER_VIEWS
+from apps.core.bin.change_traces import trace_change
 from apps.core.bin.content_types import CONTENT_TYPE_FILE
 from apps.core.functions.functions_setups import settings
 from apps.core.functions.functions_dates import get_date_apostrophe, long_date_string
@@ -688,9 +688,13 @@ def finalize_period(request):
         # On récupère la période de facturation
         periode_dict = form.cleaned_data
         periode_facturation = str(periode_dict.get("periode")).split("_")[0]
-        edi_validation.final_at = timezone.now()
-        edi_validation.final = True
-        edi_validation.save()
+        # Finalisation tracée dans core_changestrace (qui, quand)
+        trace_change(
+            request,
+            EdiValidation,
+            {"uuid_identification": edi_validation.uuid_identification},
+            {"final": True},
+        )
 
         edi_validation = EdiValidation.objects.create(
             billing_period=periode_facturation, created_by=request.user

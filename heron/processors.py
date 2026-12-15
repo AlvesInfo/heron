@@ -14,8 +14,10 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.sites.models import Site
 from django.contrib.auth.models import Group
+from django.db.models import Q
 from apps.users.models import AuthGroupName
 from apps.core.bin.notifications import get_unread_count
+from apps.edi.models import EdiValidation
 from heron.settings.base import TYPE_OF_BASE
 
 
@@ -259,3 +261,16 @@ def unread_notifications_count(request):
         return {"unread_notifications_count": 0}
 
     return {"unread_notifications_count": get_unread_count(request.user)}
+
+
+def billing_period(request):
+    """Retourne la période de facturation en cours, affichée dans la barre de menu"""
+    if not request.user.is_authenticated:
+        return {"billing_period": None}
+
+    return {
+        "billing_period": EdiValidation.objects.filter(Q(final=False) | Q(final__isnull=True))
+        .order_by("-id")
+        .values_list("billing_period", flat=True)
+        .first()
+    }

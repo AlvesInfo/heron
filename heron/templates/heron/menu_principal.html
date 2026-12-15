@@ -163,6 +163,9 @@
                             <a href="{% url 'parameters:period_select_exchange' %}" class="item">Taux de Change Moyen</a>
                         </div>
                         <div class="ui link list">
+                            <a href="{% url 'parameters:billing_period_update' %}" class="item">Période de Facturation</a>
+                        </div>
+                        <div class="ui link list">
                             <a href="{% url 'parameters:control_rebilling_list' %}" class="item">Controle Refacturation</a>
                         </div>
                         {% if user.email == "paulo@alves.ovh" %}

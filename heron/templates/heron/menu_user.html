@@ -1,3 +1,9 @@
+{# PERIODE DE FACTURATION EN COURS =============================================================== #}
+{% if billing_period %}
+    <a href="{% url 'parameters:billing_period_update' %}" class="item" title="Période de facturation en cours">
+        <i class="calendar alternate outline icon"></i>{{ billing_period|date:"F Y"|capfirst }}
+    </a>
+{% endif %}
 {# NOTIFICATIONS ================================================================================ #}
 <div id="notifications-bell" class="item" style="padding:8px 12px;position:relative;cursor:pointer;">
     <i class="bell outline icon" style="margin:0;color:#333;font-size:1.2em;"></i>
