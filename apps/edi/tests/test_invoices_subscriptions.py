@@ -5,8 +5,10 @@ from decimal import Decimal
 
 import pytest
 
+from apps.core.models import ChangesTrace
 from apps.data_flux.models import Trace
 from apps.edi.bin import invoices_subsricptions
+from apps.edi.models import EdiImport
 from conftest import patched_attrs
 
 GENERATORS = [
@@ -162,3 +164,38 @@ def test_generator_exception_keeps_existing_comment(monkeypatch, make_user, make
         )
 
     assert result.comment == "déjà là. Une erreur c'est produite veuillez consulter les logs"
+
+
+def test_set_data_replaces_existing_subscriptions_and_traces(
+    monkeypatch, make_user, make_edi_import
+):
+    """Une régénération supprime d'abord les abonnements du même type et de la période, tracés"""
+    import datetime
+
+    user = make_user()
+    in_period = datetime.date(2026, 1, 31)
+    make_edi_import(flow_name="ROYALTIES", invoice_date=in_period, net_amount=10)
+    make_edi_import(flow_name="PUBLICITE", invoice_date=in_period, reference_article="P1")
+    make_edi_import(
+        flow_name="ROYALTIES", invoice_date=datetime.date(2026, 2, 28), reference_article="R2"
+    )
+    seen = []
+
+    def _query_execute(cnx, sql_query, params):
+        # L'insertion arrive après la suppression
+        seen.append(EdiImport.objects.filter(flow_name="ROYALTIES", invoice_date=in_period).count())
+        return 1
+
+    with patched_attrs(
+        monkeypatch, invoices_subsricptions, set_ca=lambda *_a: None, query_execute=_query_execute
+    ):
+        invoices_subsricptions.set_data(
+            "2026-01-01", "2026-01-31", user.uuid_identification, "ROYALTIES"
+        )
+
+    assert seen == [0]
+    assert EdiImport.objects.count() == 2
+    trace = ChangesTrace.objects.get()
+    assert trace.action_by == user
+    assert trace.function_name == "Régénération des abonnements ROYALTIES"
+    assert (trace.before["flow_name"], trace.before["lignes"]) == ("ROYALTIES", 1)

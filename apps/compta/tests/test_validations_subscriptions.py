@@ -30,6 +30,8 @@ def test_get_have_subscriptions_dans_edi(make_edi_import):
     assert get_have_subscriptions("ROYALTIES", *PERIOD) is True
     assert get_have_subscriptions("MEULEUSE", *PERIOD) is False
     assert get_have_subscriptions("ROYALTIES", "2026-02-01", "2026-02-28") is False
+    # Les imports sont remplacés à la génération : ils ne bloquent pas le lancement
+    assert get_have_subscriptions("ROYALTIES", *PERIOD, edi=False) is False
 
 
 def test_get_have_subscriptions_dans_les_factures(make_invoice_with_detail):

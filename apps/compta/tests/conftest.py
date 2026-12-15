@@ -260,7 +260,7 @@ def subscription_checks(monkeypatch):
         have_action_in_progress=lambda: checks.in_action,
         have_send_email_without_finalize=lambda: checks.not_finalize,
         get_missing_cosium_familly=lambda dte_d, dte_f: checks.missing,
-        get_have_subscriptions=lambda flow_name, dte_d, dte_f: checks.have_subs,
+        get_have_subscriptions=lambda flow_name, dte_d, dte_f, edi: checks.have_subs,
     ):
         yield checks
 

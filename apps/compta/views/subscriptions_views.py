@@ -50,7 +50,9 @@ def _launch_post(
             set_message(request, 50, text_error_familly)
             return JsonResponse({"success": False, "error": text_error_familly})
 
-        if get_have_subscriptions(task_type, dte_d, dte_f):
+        # Les abonnements encore en import sont remplacés (suppression tracée) : seule une
+        # période déjà facturée bloque
+        if get_have_subscriptions(task_type, dte_d, dte_f, edi=False):
             set_message(request, 50, deja_message)
             return JsonResponse({"success": False, "error": deja_message})
 
@@ -149,9 +151,7 @@ def royalties_launch(request):
             task_type,
             titre_principal,
             (
-                "Les Royalties pour cette période ont déjà été générées!. "
-                "Si vous souhaitez en ajouter, "
-                "supprimez les Royalties et refaite la génération."
+                "Les Royalties pour cette période ont déjà été générées, la période est déjà facturée !"
             ),
             "royalties_launch",
             session_form_error=True,
@@ -222,9 +222,7 @@ def meuleuse_launch(request):
             task_type,
             titre_principal,
             (
-                "Les redevances Meuleuses pour cette période ont déjà été générées!. "
-                "Si vous souhaitez en ajouter, "
-                "supprimez les redevances Meuleuses et refaite la génération."
+                "Les redevances Meuleuses pour cette période ont déjà été générées, la période est déjà facturée !"
             ),
             "meuleuse_launch",
         )
@@ -294,9 +292,7 @@ def publicity_launch(request):
             task_type,
             titre_principal,
             (
-                "Les redevances de Publicité pour cette période ont déjà été générées!. "
-                "Si vous souhaitez en ajouter, "
-                "supprimez les redevances de Publicité et refaite la génération."
+                "Les redevances de Publicité pour cette période ont déjà été générées, la période est déjà facturée !"
             ),
             "publicity_launch",
         )
@@ -366,9 +362,7 @@ def services_launch(request):
             task_type,
             titre_principal,
             (
-                "Les Abonnements de Prestations pour cette période ont déjà été générés!. "
-                "Si vous souhaitez en ajouter, "
-                "supprimez les Abonnements de Prestations et refaite la génération."
+                "Les Abonnements de Prestations pour cette période ont déjà été générés, la période est déjà facturée !"
             ),
             "services_launch",
         )
