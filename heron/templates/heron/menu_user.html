@@ -15,8 +15,10 @@
     <div id="notifications-list"></div>
 </div>
 {# ============================================================================================== #}
-{# la période est sous le nom d'utilisateur : un item de plus ferait déborder la barre de menu #}
-<div class="ui dropdown item color-button"{% if billing_period %} title="Période de facturation en cours : {{ billing_period|date:'F Y' }}"{% endif %}><i class="icon user"></i><span style="display:inline-block;line-height:1.1;margin:-8px 0;">{{ request.user.username }}{% if billing_period %}<br><b style="font-size:11px;white-space:nowrap;">{{ billing_period|date:"M Y"|capfirst }}</b>{% endif %}</span><i class="dropdown icon"></i>
+{% if billing_period %}
+<div class="item" title="Période de facturation en cours" style="white-space:nowrap;font-weight:bold;">{{ billing_period|date:"F Y"|capfirst }}</div>
+{% endif %}
+<div class="ui dropdown item color-button"><i class="icon user"></i>{{ request.user.username }}<i class="dropdown icon"></i>
     <div class="menu">
         <a href="{% url 'accounts:user_profil' %}" class="ui item a-menu">Profil</a>
 {#        <a href="{% url 'accounts:change_email' %}" class="ui item a-menu">Change email</a>#}

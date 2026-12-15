@@ -1,9 +1,14 @@
+<style>
+    /* espaces resserrés : la période de facturation doit tenir dans la barre sans la faire déborder */
+    #barre-menu > .item, #barre-menu > .right.menu > .item { padding-left: 10px; padding-right: 10px; }
+    #barre-menu > .item > .dropdown.icon { margin-left: 6px; }
+</style>
 <br>
 <div class="ui grid" style="margin: -10px 0 0;">
 
   <div class="sixteen wide column" style="padding: 0;margin-left: 50px;margin-right: 50px;">
 
-    <div class="ui stackable container pointing menu" style="width: auto;">
+    <div class="ui stackable container pointing menu" id="barre-menu" style="width: auto;">
 
         {% if user.is_authenticated %}
 

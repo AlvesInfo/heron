@@ -40,6 +40,16 @@
         $(document).ready(function () {
             $(`.datatable-chargement`).hide();
 
+            // au submit et non au click : un bouton désactivé au click n'enverrait pas le formulaire
+            $(`#id_form_post`).on("submit", function () {
+                $(`#submitBtn`).prop("disabled", true);
+            });
+
+            // retour arrière du navigateur : la page revient du cache telle qu'à l'envoi
+            $(window).on("pageshow", function () {
+                $(`.datatable-chargement`).hide();
+                $(`#submitBtn`).prop("disabled", false);
+            });
         });
 
     </script>
