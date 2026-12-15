@@ -16,7 +16,7 @@
 </div>
 {# ============================================================================================== #}
 {% if billing_period %}
-<div class="item" title="Période de facturation en cours" style="white-space:nowrap;font-weight:bold;">{{ billing_period|date:"F Y"|capfirst }}</div>
+<div class="item" title="Période de facturation en cours" style="white-space:nowrap;font-weight:bold;color:darkgreen;">{{ billing_period|date:"F Y"|capfirst }}</div>
 {% endif %}
 <div class="ui dropdown item color-button"><i class="icon user"></i>{{ request.user.username }}<i class="dropdown icon"></i>
     <div class="menu">
