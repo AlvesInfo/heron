@@ -196,6 +196,7 @@ TEMPLATES = [
                 "heron.processors.in_unisson",
                 "heron.processors.type_of_base",
                 "heron.processors.unread_notifications_count",
+                "heron.processors.billing_period",
             ]
         },
     }

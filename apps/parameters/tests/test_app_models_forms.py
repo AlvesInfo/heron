@@ -81,8 +81,8 @@ def test_app_config_et_routes():
 
     assert isinstance(config, ParametersConfig)
     assert config.name == "apps.parameters"
-    assert len(names) == 36
-    assert len(set(names)) == 36
+    assert len(names) == 37
+    assert len(set(names)) == 37
     assert len(list(config.get_models())) == 21
 
 

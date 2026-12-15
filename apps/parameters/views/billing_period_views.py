@@ -1,7 +1,5 @@
 # pylint: disable=E0401
-"""
-Views du Paramètre de la période de facturation en cours
-"""
+"""Views du Paramètre de la période de facturation en cours."""
 
 from datetime import date
 
@@ -15,15 +13,13 @@ from apps.periods.forms import MonthForm
 
 
 def billing_period_update(request):
-    """
-    Vue du changement de la période de facturation en cours (tracé dans core_changestrace)
+    """Vue du changement de la période de facturation en cours (tracé dans core_changestrace).
+
     :param request: request au sens django
     :return: view
     """
     edi_validation = (
-        EdiValidation.objects.filter(Q(final=False) | Q(final__isnull=True))
-        .order_by("-id")
-        .first()
+        EdiValidation.objects.filter(Q(final=False) | Q(final__isnull=True)).order_by("-id").first()
     )
 
     if edi_validation is None:

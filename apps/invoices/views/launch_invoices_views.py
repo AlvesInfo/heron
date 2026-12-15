@@ -24,13 +24,13 @@ from django.db.models import Count, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 
 from apps.articles.models import Article
 from apps.book.bin.checks import check_emails_to_send
 from apps.centers_purchasing.sql_files.sql_elements import (
     articles_acuitis_without_accounts,
 )
+from apps.core.bin.change_traces import trace_change
 from apps.core.bin.content_types import CONTENT_TYPE_FILE
 from apps.core.bin.typing_helpers import required
 from apps.core.functions.functions_dates import get_date_apostrophe, long_date_string
@@ -690,9 +690,13 @@ def finalize_period(request):
         # On récupère la période de facturation
         periode_dict = form.cleaned_data
         periode_facturation = str(periode_dict.get("periode")).split("_")[0]
-        edi_validation.final_at = timezone.now()
-        edi_validation.final = True
-        edi_validation.save()
+        # Finalisation tracée dans core_changestrace (qui, quand)
+        trace_change(
+            request,
+            EdiValidation,
+            {"uuid_identification": edi_validation.uuid_identification},
+            {"final": True},
+        )
 
         edi_validation = EdiValidation.objects.create(
             billing_period=periode_facturation, created_by=request.user

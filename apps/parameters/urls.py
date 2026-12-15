@@ -36,6 +36,8 @@ from apps.parameters.views import (
     SubCategoryCreate,
     SubCategoryUpdate,
     axe_articles_defaut_export_list,
+    # BILLING PERIOD
+    billing_period_update,
     categories_export_list,
     control_rebilling_export_list,
     delete_control_rebilling,
@@ -151,6 +153,11 @@ urlpatterns = [
     ],
     # EXCHANGE RATE
     *[
+        path(
+            "billing_period_update/",
+            billing_period_update,
+            name="billing_period_update",
+        ),
         path(
             "period_select_exchange/",
             period_select_exchange,

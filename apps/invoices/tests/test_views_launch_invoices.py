@@ -9,7 +9,7 @@ import pytest
 from django.test import RequestFactory
 from django.urls import reverse
 
-from apps.core.models import SSEProgress
+from apps.core.models import ChangesTrace, SSEProgress
 from apps.edi.models import EdiValidation
 from apps.invoices.bin.facturx_client import FacturXClientError
 from apps.invoices.views import launch_invoices_views as views
@@ -518,7 +518,9 @@ def test_finalize_post(
     assert response.url == reverse(URL_FINAL)
     validation.refresh_from_db()
     assert validation.final is True
-    assert validation.final_at is not None
+    trace = ChangesTrace.objects.get(db_table="edi_edivalidation")
+    assert trace.action_by == logged_client.user
+    assert trace.difference["après"]["final"] is True
     nouvelle = EdiValidation.objects.get(final=False)
     assert nouvelle.billing_period == datetime.date(2026, 2, 1)
     assert nouvelle.created_by == logged_client.user
