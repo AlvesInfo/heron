@@ -116,3 +116,18 @@
     </script>
 
 {% endblock script %}
+
+{% block footer_css %}
+
+    <script>
+
+        $(document).ready(function () {
+
+            // Après ajax_dropdown_model.js, qui initialise la liste sans la croix pour la vider
+            $(`.field.remote .ui.dropdown`).dropdown(`setting`, `clearable`, true);
+
+        });
+
+    </script>
+
+{% endblock footer_css %}
