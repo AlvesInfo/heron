@@ -11,6 +11,8 @@ created by: Paulo ALVES
 modified at: 2026-12-23
 modified by: Paulo ALVES
 """
+import time
+
 from celery import shared_task
 
 from heron.loggers import LOGGER_EDI
@@ -24,6 +26,9 @@ from apps.users.models import User
 @clean_memory
 def launch_pennylane_import(user_pk, job_id):
     """Récupération des factures électroniques fournisseurs depuis Pennylane"""
+    start = time.time()
+    # En warning, comme les tâches EDI : Celery et edi_logfile n'écrivent rien en dessous
+    LOGGER_EDI.warning("TASK STARTED: flow='PENNYLANE' job_id=%r", job_id)
     progress = SSEProgress.objects.get(job_id=job_id)
 
     try:
@@ -38,5 +43,6 @@ def launch_pennylane_import(user_pk, job_id):
 
     progress.completion_message = summary
     progress.mark_as_completed()
+    LOGGER_EDI.warning("Pennylane : %s in : %.1f s", summary, time.time() - start)
 
     return {"Pennylane": summary}

@@ -9,7 +9,7 @@ from apps.electronic_invoices.models import ElectronicInvoice
 from apps.electronic_invoices.tests.helpers_pennylane import FILES_HOST, cii, pdf, ubl
 
 
-def test_import_all_formats_without_duplicates(api, launch, settings):
+def test_import_all_formats_without_duplicates(api, launch, settings, caplog):
     api.pages.append([])
     api.add(1, ubl("F-1"))
     api.add(2, ubl("F-1", root="CreditNote"))
@@ -26,6 +26,9 @@ def test_import_all_formats_without_duplicates(api, launch, settings):
 
     assert progress.status == "completed"
     assert progress.completion_message.startswith("4 facture(s) récupérée(s), 1 doublon(s)")
+    logs = [record.message for record in caplog.records if record.name == "edi"]
+    assert progress.job_id in logs[0]
+    assert progress.completion_message in logs[-1]
     assert (progress.total_items, progress.processed_items, progress.failed_items) == (5, 5, 0)
     assert set(ElectronicInvoice.objects.values_list("pennylane_id", flat=True)) == {1, 2, 3, 4}
     line = ElectronicInvoice.objects.get(pennylane_id=1).lines.get()
