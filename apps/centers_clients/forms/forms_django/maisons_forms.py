@@ -5,7 +5,7 @@ Forms des Maisons
 from django import forms
 from django.forms import CheckboxInput
 from apps.parameters.forms.forms_django.const_forms import SELECT_FLUIDE_DICT, CHECK_BOX_DICT
-from apps.book.models import Society
+from apps.book.models import Society, SupplierCct
 from apps.accountancy.models import CctSage
 from apps.centers_clients.models import (
     Maison,
@@ -37,6 +37,32 @@ class MaisonForm(forms.ModelForm):
         self.fields["code_bbgr"].required = False
         self.fields["credit_account"].required = True
         self.fields["debit_account"].required = True
+
+    def clean_reference_cosium(self):
+        """Refuse une référence Cosium déjà utilisée comme identifiant par un autre cct"""
+        reference = self.cleaned_data.get("reference_cosium")
+
+        # Une référence inchangée ne doit pas bloquer les autres modifications du client
+        if not reference or (self.instance.pk and "reference_cosium" not in self.changed_data):
+            return reference
+
+        others = (
+            SupplierCct.objects.filter(
+                third_party_num="COSI001", cct_identifier__contains=reference
+            )
+            .exclude(cct_uuid_identification=self.cleaned_data.get("cct"))
+            .values_list("cct_uuid_identification__cct", "cct_identifier")
+        )
+
+        for cct, identifiers in others:
+            if reference in identifiers.split("|"):
+                raise forms.ValidationError(
+                    f"La référence Cosium {reference} est déjà utilisée dans les identifiants "
+                    f"du cct {cct}, pour le tiers COSI001. Retirez-la d'abord de ce cct, "
+                    "ou saisissez une autre référence."
+                )
+
+        return reference
 
     class Meta:
         model = Maison

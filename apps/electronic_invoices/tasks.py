@@ -36,6 +36,7 @@ def launch_pennylane_import(user_pk, job_id):
     try:
         user = User.objects.get(pk=user_pk)
         summary = import_pennylane_invoices(user, progress)
+        progress.update_progress(message="Import dans EDI en cours, patientez ...")
 
         try:
             exported = export_to_edi_import(user)

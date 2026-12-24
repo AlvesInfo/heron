@@ -240,6 +240,8 @@ def export_to_edi_import(user) -> str:
                 params = {"uuid_identification": trace.uuid_identification}
 
                 with connection.cursor() as cursor:
+                    # Sans statistiques sur ces nouvelles lignes, Postgresql peut mal les traiter
+                    cursor.execute('analyze "edi_ediimport"')
                     cursor.execute(SQL_QTY, params)
                     post_general(trace.uuid_identification, cursor)
 

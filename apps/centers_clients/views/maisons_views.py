@@ -117,7 +117,7 @@ class MaisonCreate(ChangeTraceMixin, SuccessMessageMixin, CreateView):
 
         if form.instance.reference_cosium:
             form.save()
-            update_supplier_cct_reference_cosium(form.instance.reference_cosium)
+            update_supplier_cct_reference_cosium()
 
         return super().form_valid(form)
 
@@ -163,7 +163,7 @@ class MaisonUpdate(ChangeTraceMixin, SuccessMessageMixin, UpdateView):
 
         if form.instance.reference_cosium:
             form.save()
-            update_supplier_cct_reference_cosium(form.instance.reference_cosium)
+            update_supplier_cct_reference_cosium()
 
         return super().form_valid(form)
 

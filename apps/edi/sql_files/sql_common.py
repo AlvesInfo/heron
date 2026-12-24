@@ -19,64 +19,34 @@ BASE_SQL_CCT = sql.SQL(
     set "cct_uuid_identification" = cc."cct_uuid_identification"
     from (
         select
-            ee."id",
-            bs."cct_uuid_identification"
-        from "edi_ediimport" ee
-        left join (
-            select
-                "third_party_num",
-                "uuid_identification",
-                "invoice_number"
-            from (
-                select 
-                    "third_party_num",
-                    "uuid_identification",
-                    "invoice_number",
-                    "code_fournisseur"
-                from "edi_ediimport"
-                group by 
-                    "third_party_num",
-                    "uuid_identification",
-                    "invoice_number",
-                    "code_fournisseur"
-            ) req
-            group by 		
-                "third_party_num",
-                "uuid_identification",
-                "invoice_number"
-            having count("code_fournisseur") > 1
-        ) er
-        on ee."third_party_num" = er."third_party_num"
-        and ee."uuid_identification" = er."uuid_identification"
-        and ee."invoice_number" = er."invoice_number"
-        left join (
-            select
-               bsp."third_party_num", 
-               ccm."uuid_identification" as "cct_uuid_identification", 
-               unnest(
-                    string_to_array(
-                        case 
-                            when right("cct_identifier", 1) = '|' 
-                            then left("cct_identifier", length("cct_identifier")-1) 
-                            else "cct_identifier"
-                        end
-                        , 
-                        '|'
-                    )
-               ) as "cct_identifier"
-            from "book_suppliercct" bsp
-            join "accountancy_cctsage" ac 
-            on bsp."cct_uuid_identification" = ac."uuid_identification" 
-            join "centers_clients_maison" ccm
-            on ac."cct" = ccm."cct"
-            where ac."active" = true
-        ) bs
-        on ee."third_party_num" = bs."third_party_num"
-        where ee."third_party_num" = bs."third_party_num"
-        and ee."code_maison" = bs."cct_identifier"
-        and ee."cct_uuid_identification" is null
+            bsp."third_party_num" as "tiers",
+            ccm."uuid_identification" as "cct_uuid_identification",
+            unnest(
+                string_to_array(
+                    case
+                        when right("cct_identifier", 1) = '|'
+                        then left("cct_identifier", length("cct_identifier")-1)
+                        else "cct_identifier"
+                    end,
+                    '|'
+                )
+            ) as "identifier"
+        from "book_suppliercct" bsp
+        join "accountancy_cctsage" ac
+        on bsp."cct_uuid_identification" = ac."uuid_identification"
+        join "centers_clients_maison" ccm
+        on ac."cct" = ccm."cct"
+        where ac."active" = true
+        -- Seulement les tiers des lignes sans cct, la table compte 98 000 correspondances
+        and exists (
+            select 1
+            from "edi_ediimport" ee
+            where ee."third_party_num" = bsp."third_party_num"
+            and ee."cct_uuid_identification" is null
+        )
     ) cc
-    where edi."id" = cc."id"
+    where edi."third_party_num" = cc."tiers"
+    and edi."code_maison" = cc."identifier"
     and edi."cct_uuid_identification" isnull
     """
 )
