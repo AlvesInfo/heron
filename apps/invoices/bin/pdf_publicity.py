@@ -21,6 +21,7 @@ from weasyprint import HTML
 from weasyprint.text.fonts import FontConfiguration
 
 from apps.invoices.bin.conf import DOMAIN
+from apps.invoices.bin.pdf_url_fetcher import static_url_fetcher
 from apps.invoices.models import SaleInvoice
 from apps.invoices.sql_files.sql_publicity import SQL_HEADER, SQL_RESUME_HEADER
 
@@ -59,7 +60,7 @@ def invoice_publicity_pdf(uuid_invoice: UUID, pdf_path: Path) -> None:
         }
         content = render_to_string("invoices/pdf_publicity.html", context)
         font_config = FontConfiguration()
-        html = HTML(string=content)
+        html = HTML(string=content, url_fetcher=static_url_fetcher)
         html.write_pdf(pdf_path, font_config=font_config)
 
 

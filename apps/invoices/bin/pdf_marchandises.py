@@ -23,6 +23,7 @@ from weasyprint.text.fonts import FontConfiguration
 from pdfrw import PdfReader, PdfWriter
 
 from apps.invoices.bin.conf import DOMAIN
+from apps.invoices.bin.pdf_url_fetcher import static_url_fetcher
 from apps.invoices.models import SaleInvoice, EnteteDetails
 from apps.invoices.sql_files.sql_marchandises import (
     SQL_HEADER,
@@ -66,7 +67,7 @@ def marchandise_header_invoice_pdf(uuid_invoice: UUID, pdf_path: Path) -> AnyStr
         }
         content = render_to_string("invoices/pdf_marchandises_header.html", context)
         font_config = FontConfiguration()
-        html = HTML(string=content)
+        html = HTML(string=content, url_fetcher=static_url_fetcher)
         html.write_pdf(pdf_path, font_config=font_config)
 
 
@@ -96,7 +97,7 @@ def marchandise_suppliers_invoice_pdf(uuid_invoice: UUID, pdf_path: AnyStr) -> A
         }
         content = render_to_string("invoices/pdf_marchandises_suppliers.html", context)
         font_config = FontConfiguration()
-        html = HTML(string=content)
+        html = HTML(string=content, url_fetcher=static_url_fetcher)
         html.write_pdf(pdf_path, font_config=font_config)
 
 
@@ -127,7 +128,7 @@ def marchandise_details_invoice_pdf(uuid_invoice: UUID, pdf_path: AnyStr) -> Any
         }
         content = render_to_string("invoices/pdf_marchandises_details.html", context)
         font_config = FontConfiguration()
-        html = HTML(string=content)
+        html = HTML(string=content, url_fetcher=static_url_fetcher)
         html.write_pdf(pdf_path, font_config=font_config)
 
 
@@ -157,7 +158,7 @@ def marchandise_sub_details_invoice_pdf(uuid_invoice: UUID, pdf_path: AnyStr) ->
         }
         content = render_to_string("invoices/pdf_marchandises_sub_details.html", context)
         font_config = FontConfiguration()
-        html = HTML(string=content)
+        html = HTML(string=content, url_fetcher=static_url_fetcher)
         html.write_pdf(pdf_path, font_config=font_config)
 
 

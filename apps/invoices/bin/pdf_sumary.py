@@ -21,6 +21,7 @@ from weasyprint import HTML
 from weasyprint.text.fonts import FontConfiguration
 
 from apps.invoices.bin.conf import DOMAIN
+from apps.invoices.bin.pdf_url_fetcher import static_url_fetcher
 from apps.invoices.models import SaleInvoice
 from apps.centers_purchasing.models import ChildCenterPurchase
 
@@ -51,7 +52,7 @@ def summary_invoice_pdf(cct: AnyStr, pdf_path: Path) -> None:
     }
     content = render_to_string("invoices/pdf_summary.html", context)
     font_config = FontConfiguration()
-    html = HTML(string=content)
+    html = HTML(string=content, url_fetcher=static_url_fetcher)
     html.write_pdf(pdf_path, font_config=font_config)
 
 
