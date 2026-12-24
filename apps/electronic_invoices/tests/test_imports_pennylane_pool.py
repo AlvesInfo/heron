@@ -33,6 +33,14 @@ def test_import_all_formats_without_duplicates(api, launch, settings, caplog):
     assert progress.completion_message in logs[-1]
     assert (progress.total_items, progress.processed_items, progress.failed_items) == (5, 5, 0)
     assert set(ElectronicInvoice.objects.values_list("pennylane_id", flat=True)) == {1, 2, 3, 4}
+    # Une ligne par facture dans la trace, avec son texte
+    trace = Trace.objects.get(flow_name="Pennylane")
+    assert (trace.errors, trace.created_numbers_records) == (False, 4)
+    assert trace.comment.split("<br>") == [
+        progress.completion_message,
+        "&lt;b&gt;6&lt;/b&gt; (Pennylane 6) : doublon ignoré, déjà en base",
+        *(f"&lt;b&gt;{i}&lt;/b&gt; (Pennylane {i}) : récupérée" for i in (1, 2, 3, 4)),
+    ]
     line = ElectronicInvoice.objects.get(pennylane_id=1).lines.get()
     assert line.attributes.get().value == "Noir"
     assert line.allowances.get().is_charge is False
@@ -68,7 +76,10 @@ def test_error_on_one_invoice_does_not_stop_the_others(api, launch, settings):
     progress = launch()
 
     assert (progress.status, progress.failed_items) == ("completed", 1)
-    assert ElectronicInvoice.objects.get().pennylane_id == 2
+    assert ElectronicInvoice.objects.get(error=False).pennylane_id == 2
+    in_error = ElectronicInvoice.objects.get(error=True)
+    assert (in_error.pennylane_id, in_error.xml) == (1, None)
+    assert "format inconnu" in in_error.error_text
     assert [file.name for file in settings.PENNYLANE_DIR.iterdir()] == ["1.xml"]
     trace = Trace.objects.get(flow_name="Pennylane")
     assert trace.errors is True
@@ -79,8 +90,69 @@ def test_error_on_one_invoice_does_not_stop_the_others(api, launch, settings):
     # Corrigée, elle est reprise au lancement suivant
     api.files[FILES_HOST + "1"] = ubl("F-2")
     launch()
-    assert ElectronicInvoice.objects.count() == 2
+    assert ElectronicInvoice.objects.filter(error=False, error_text=None).count() == 2
+    assert ElectronicInvoice.objects.get(pennylane_id=1).lines.count() == 1
     assert list(settings.PENNYLANE_DIR.iterdir()) == []
+
+
+def test_invoice_in_error_keeps_pennylane_values(api, launch):
+    api.add(
+        1,
+        b"<autre/>",
+        label="ACME - OPTIQUE - <b>1</b>",
+        date="2026-12-01",
+        currency="EUR",
+        currency_amount="120.00",
+        currency_amount_before_tax="100.00",
+    )
+    launch()
+
+    invoice = ElectronicInvoice.objects.get()
+    assert (invoice.seller_name, invoice.invoice_number) == ("ACME - OPTIQUE", "<b>1</b>")
+    assert (str(invoice.invoice_date), invoice.invoice_amount_with_tax) == ("2026-12-01", 120)
+
+
+def test_invalidated_invoice_is_not_retried(api, launch):
+    api.add(1, b"<autre/>")
+    launch()
+    ElectronicInvoice.objects.update(invalid=True)
+
+    api.files[FILES_HOST + "1"] = ubl("F-1")
+    assert launch().total_items == 0
+    assert ElectronicInvoice.objects.get().xml is None
+
+
+def test_invoice_in_error_found_to_be_a_duplicate_is_removed(api, launch):
+    api.add(1, ubl("F-1"))
+    api.add(2, b"<autre/>")
+    launch()
+
+    api.files[FILES_HOST + "2"] = ubl("F-1")
+    assert "1 doublon(s)" in launch().completion_message
+    assert ElectronicInvoice.objects.get().pennylane_id == 1
+
+
+def test_404_on_a_file_is_traced_without_its_url(api, launch):
+    api.add(1, ubl())
+    api.add(2, ubl("F-2"))
+    api.status[FILES_HOST + "1"] = 404
+    launch()
+
+    error_text = ElectronicInvoice.objects.get(error=True).error_text
+    trace = Trace.objects.get(flow_name="Pennylane")
+    lines = trace.comment.split("<br>")
+    assert "HTTP 404" in error_text and FILES_HOST not in trace.comment
+    assert trace.errors and lines[1].endswith(f"(Pennylane 1) : {error_text}")
+    assert lines[2].endswith("(Pennylane 2) : récupérée")
+
+
+def test_404_on_the_list_is_traced(api, launch):
+    api.status[INVOICES_URL] = 404
+    assert launch().status == "failed"
+
+    trace = Trace.objects.get(flow_name="Pennylane")
+    assert trace.errors is True
+    assert "interrompue : Pennylane a répondu par une erreur HTTP 404" in trace.comment
 
 
 def test_only_recent_invoices_are_read_again(api, launch):
@@ -108,3 +180,13 @@ def test_api_error_is_reported(api, launch, monkeypatch):
 
     assert progress.status == "failed"
     assert "consulter les logs" in progress.error_message
+    assert "n&#x27;a pas répondu" in Trace.objects.get(flow_name="Pennylane").comment
+
+
+def test_invoices_received_before_an_interruption_are_traced(api, launch):
+    api.add(1, ubl())
+    api.pages.append(None)  # page suivante inexploitable
+    assert launch().status == "failed"
+
+    comment = Trace.objects.get(flow_name="Pennylane").comment
+    assert "Récupération interrompue" in comment and "(Pennylane 1) : récupérée" in comment

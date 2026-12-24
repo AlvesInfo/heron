@@ -1,0 +1,62 @@
+{% extends "heron/base_semantic.html" %}
+
+{% block menu_principal %}
+        {% include "heron/menu_principal.html" %}
+{% endblock menu_principal %}
+
+{% block content %}
+
+    {% include "electronic_invoices/pennylane_errors_list_entete.html" %}
+    {% include "electronic_invoices/pennylane_errors_list_table.html" %}
+
+{% endblock content %}
+
+{% block script %}
+
+    <script>
+
+        $(document).ready(function () {
+
+            {% include "heron/base_data_table.html" %}
+
+            // Délégué au tableau : DataTable ne garde dans la page que les lignes affichées
+            $(`#table_document`).on('click', '.invalid_invoice', function () {
+                const button = $(this);
+                const name = button.data('name');
+
+                $(`#sucess_delete, #ko_delete`).hide();
+                $(`#textModal`).text("Voulez-vous invalider cette facture ? Elle ne sera plus affichée ni récupérée :");
+                $(`#modalContent`).text(name);
+                $(`#demandeModal`).modal({
+                    closable: false,
+                    onApprove: function () {
+                        const show = function (id, text) {
+                            $(id).show().find('div.header').text(text);
+                            $(`#messages_delete`).show();
+                        };
+
+                        $.ajax({
+                            url: button.data('url'),
+                            type: 'POST',
+                            success: function (response) {
+                                if (!response.success) {
+                                    show('#ko_delete', `La facture ${name} n'est plus en erreur, rechargez la page.`);
+                                    return;
+                                }
+
+                                $(`#table_document`).DataTable()
+                                    .row(document.getElementById(button.data('row'))).remove().draw(false);
+                                show('#sucess_delete', `La facture ${name} a bien été invalidée.`);
+                            },
+                            error: function () {
+                                show('#ko_delete', `La facture ${name} n'a pas pu être invalidée.`);
+                            }
+                        });
+                    }
+                }).modal('show');
+            });
+        });
+
+    </script>
+
+{% endblock script %}

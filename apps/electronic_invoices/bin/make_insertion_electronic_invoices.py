@@ -37,11 +37,14 @@ def import_file(pennylane_id: int, content: bytes) -> bool:
     # l'enregistrer s'ils deviennent nombreux
     if check_invoice_exists(header):
         file.unlink()
+        ElectronicInvoice.objects.filter(pennylane_id=pennylane_id, xml=None).delete()
         return False
 
     with transaction.atomic():
-        invoice = ElectronicInvoice.objects.create(
-            pennylane_id=pennylane_id, file_name=file.name, **header
+        # Remplace l'enregistrement en erreur d'un lancement précédent
+        invoice, _ = ElectronicInvoice.objects.update_or_create(
+            pennylane_id=pennylane_id,
+            defaults={"file_name": file.name, "error": False, "error_text": None, **header},
         )
         for model, rows in groups.items():
             model.objects.bulk_create(model(invoice=invoice, **row) for row in rows)
@@ -55,3 +58,26 @@ def import_file(pennylane_id: int, content: bytes) -> bool:
         shutil.move(file, ensure_directory(settings.BACKUP_PENNYLANE) / file.name)
 
     return True
+
+
+def save_error(item: dict, error_text: str):
+    """
+    Enregistre une facture qui n'a pas pu être lue, pour l'écran des factures en erreur
+    :param item: facture de la liste Pennylane
+    :param error_text: motif de l'erreur
+    """
+    number = item["invoice_number"] or ""
+    ElectronicInvoice.objects.update_or_create(
+        pennylane_id=item["id"],
+        defaults={
+            "error": True,
+            "error_text": error_text,
+            "invoice_number": number[:100],
+            "invoice_date": item.get("date"),
+            # Pennylane ne donne pas le nom du fournisseur, mais un libellé "fournisseur - n°"
+            "seller_name": (item.get("label") or "").removesuffix(f" - {number}"),
+            "devise": item.get("currency"),
+            "invoice_amount_without_tax": item.get("currency_amount_before_tax"),
+            "invoice_amount_with_tax": item.get("currency_amount"),
+        },
+    )

@@ -86,7 +86,7 @@ class FakePennylane:
     """Remplace requests.Session.get : une page par liste de factures, puis les fichiers"""
 
     def __init__(self):
-        self.pages, self.files, self.calls = [[]], {}, []
+        self.pages, self.files, self.calls, self.status = [[]], {}, [], {}
 
     def add(self, pennylane_id, content, page=0, **values):
         """Ajoute une facture à la liste"""
@@ -107,7 +107,8 @@ class FakePennylane:
         """Réponse de l'API ou de l'hébergeur des fichiers"""
         self.calls.append((url, headers))
         response = requests.Response()
-        response.status_code = 200
+        response.status_code = self.status.get(url, 200)
+        response.url = url
 
         if url == INVOICES_URL:
             page = int(params.get("cursor", 0))

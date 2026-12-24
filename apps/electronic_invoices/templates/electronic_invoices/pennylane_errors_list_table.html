@@ -1,0 +1,53 @@
+{% extends "heron/table_courant.html" %}
+
+{% block table %}
+
+<div class="sixteen wide column">
+
+    <table id="table_document"
+           class="ui celled table"
+           style="font-size: 12px !important;text-align: center;">
+        <thead>
+            <tr>
+                <th style="width: 18%;text-align: left;">Fournisseur</th>
+                <th style="width: 13%">N° facture</th>
+                <th style="width: 8%">Date</th>
+                <th style="width: 9%">TTC</th>
+                <th style="width: 10%">Id Pennylane</th>
+                <th style="width: 28%;text-align: left;">Erreur</th>
+                <th style="width: 8%">Depuis le</th>
+                <th style="width: 6%">Invalider</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for invoice in invoices %}
+            <tr id="id_{{ invoice.pk|stringformat:"d" }}">
+                <td style="text-align: left;">{{ invoice.seller_name|default_if_none:"" }}</td>
+                <td>{{ invoice.invoice_number|default_if_none:"" }}</td>
+                <td data-order="{{ invoice.invoice_date|date:"Ymd" }}">{{ invoice.invoice_date|date:"d/m/Y" }}</td>
+                <td style="text-align: right;"
+                    data-order="{{ invoice.invoice_amount_with_tax|default_if_none:0|stringformat:"s" }}">
+                    {{ invoice.invoice_amount_with_tax|floatformat:2 }} {{ invoice.devise|default_if_none:"" }}
+                </td>
+                <td>{{ invoice.pennylane_id|stringformat:"d" }}</td>
+                <td style="text-align: left;">{{ invoice.error_text|default_if_none:"" }}</td>
+                <td data-order="{{ invoice.created_at|date:"YmdHi" }}">{{ invoice.created_at|date:"d/m/Y" }}</td>
+                <td>
+                    <button type="button"
+                            class="ui red basic icon mini button invalid_invoice"
+                            data-url="{% url 'electronic_invoices:pennylane_error_invalid' pk=invoice.pk %}"
+                            data-row="id_{{ invoice.pk|stringformat:"d" }}"
+                            data-name="{{ invoice.seller_name|default_if_none:"" }} - {{ invoice.invoice_number|default_if_none:"" }}"
+                            title="Invalider la facture"
+                            aria-label="Invalider la facture {{ invoice.invoice_number|default_if_none:"" }}">
+                        <i class="ban icon"></i>
+                    </button>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+</div>
+
+{% endblock table %}

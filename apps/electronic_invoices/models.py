@@ -59,19 +59,34 @@ class ElectronicInvoice(DatesTable):
 
     # Récupération
     pennylane_id = models.BigIntegerField(unique=True)
-    file_name = models.CharField(max_length=80, verbose_name="fichier dans le backup PENNYLANE")
-    syntax = models.CharField(max_length=10, choices=Syntax.choices)
-    invoice_year = models.IntegerField()
+
+    # Suivi des actions
+    error = models.BooleanField(default=False, verbose_name="facture en erreur")
+    error_text = text("motif de l'erreur")
+    export = models.BooleanField(default=False, verbose_name="facture exportée")
+    invalid = models.BooleanField(default=False, verbose_name="facture invalidée")
+
+    # Une facture illisible est enregistrée sans ces colonnes, xml est alors vide.
+    # Pour les autres, parse_invoice garantit qu'elles sont remplies.
+    file_name = models.CharField(
+        null=True, max_length=80, verbose_name="fichier dans le backup PENNYLANE"
+    )
+    syntax = models.CharField(null=True, max_length=10, choices=Syntax.choices)
+    invoice_year = models.IntegerField(null=True)
     # SIREN, à défaut n° de TVA, à défaut nom : sert au contrôle des doublons
-    seller_ident = models.CharField(max_length=255)
+    seller_ident = models.CharField(null=True, max_length=255)
     # Document complet : garde aussi les extensions à la norme et les pièces jointes
-    xml = models.TextField()
+    xml = models.TextField(null=True)
 
     # Facture (les montants sont ceux du fichier : ceux d'un avoir sont donc positifs)
-    invoice_number = models.CharField(max_length=100, verbose_name="BT-1 n° de facture")
-    invoice_date = models.DateField(verbose_name="BT-2 date de facture")
-    invoice_type = models.CharField(max_length=10, verbose_name="BT-3 type FA:380, AV:381")
-    devise = models.CharField(max_length=3, verbose_name="BT-5 devise")
+    invoice_number = models.CharField(
+        null=True, max_length=100, verbose_name="BT-1 n° de facture"
+    )
+    invoice_date = models.DateField(null=True, verbose_name="BT-2 date de facture")
+    invoice_type = models.CharField(
+        null=True, max_length=10, verbose_name="BT-3 type FA:380, AV:381"
+    )
+    devise = models.CharField(null=True, max_length=3, verbose_name="BT-5 devise")
     tax_currency = text("BT-6 devise de comptabilisation de la TVA")
     tax_point_date = date("BT-7 date d'exigibilité de la TVA")
     tax_point_code = text("BT-8 code de date d'exigibilité de la TVA")
@@ -176,12 +191,12 @@ class ElectronicInvoice(DatesTable):
     allowance_amount = amount("BT-107 somme des remises de pied")
     charge_amount = amount("BT-108 somme des frais de pied")
     invoice_amount_without_tax = models.DecimalField(
-        max_digits=20, decimal_places=5, verbose_name="BT-109 total HT"
+        null=True, max_digits=20, decimal_places=5, verbose_name="BT-109 total HT"
     )
     invoice_amount_tax = amount("BT-110 total TVA")
     invoice_amount_tax_currency = amount("BT-111 total TVA en devise de comptabilisation")
     invoice_amount_with_tax = models.DecimalField(
-        max_digits=20, decimal_places=5, verbose_name="BT-112 total TTC"
+        null=True, max_digits=20, decimal_places=5, verbose_name="BT-112 total TTC"
     )
     prepaid_amount = amount("BT-113 montant déjà payé")
     rounding_amount = amount("BT-114 arrondi")

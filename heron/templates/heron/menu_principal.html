@@ -286,6 +286,7 @@
                             <a href="{% url 'rfa:rfa_generation' %}" class="item">06. RFA</a>
                             {% if user.email == "paulo@alves.ovh" %}
                                 <a href="{% url 'electronic_invoices:import_pennylane' %}" class="item">07. Factures Pennylane</a>
+                                <a href="{% url 'electronic_invoices:pennylane_errors_list' %}" class="item">08. Factures Pennylane en erreur</a>
                             {% endif %}
                         </div>
                     </div>
