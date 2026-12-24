@@ -11,9 +11,12 @@ created by: Paulo ALVES
 modified at: 2026-12-24
 modified by: Paulo ALVES
 """
+from datetime import timedelta
+
 from django.db import connection, transaction
 from django.utils import timezone
 from django.utils.html import escape
+from django_celery_results.models import TaskResult
 
 from heron.loggers import LOGGER_EDI
 from apps.book.models import Society
@@ -29,7 +32,10 @@ from apps.parameters.bin.core import get_action, have_send_email_without_finaliz
 from apps.parameters.models import ActionInProgress
 
 EDI_ACTION = "import_edi_invoices"
-RETRY_TEXT = "Les factures seront reprises à la prochaine récupération"
+EXPORT_ACTION = "pennylane_to_edi"
+# Tâches Celery qui lancent le reversement
+EXPORT_TASKS = ("pennylane_import", "pennylane_to_edi")
+RETRY_TEXT = "Les factures restent en attente et peuvent être relancées"
 
 
 def get_suppliers() -> dict:
@@ -155,10 +161,38 @@ def get_postponed_reason() -> str:
     if have_send_email_without_finalize():
         return "la facturation est envoyée par mail mais non finalisée"
 
-    if ActionInProgress.objects.filter(in_progress=True).exists():
+    # Mêmes contrôles que have_action_in_progress, sans compter le reversement lui-même
+    if (
+        ActionInProgress.objects.filter(in_progress=True).exclude(action=EXPORT_ACTION).exists()
+        or TaskResult.objects.filter(
+            status="STARTED", date_created__gt=timezone.now() - timedelta(hours=2)
+        )
+        .exclude(task_name__in=EXPORT_TASKS)
+        .exists()
+    ):
         return "un import EDI ou une facturation est en cours"
 
     return ""
+
+
+def is_export_running() -> bool:
+    """
+    Indique si un reversement est en cours : sa ligne est alors verrouillée en base.
+    Un arrêt brutal libère la ligne mais laisse in_progress à True, il est remis à False ici.
+    """
+    get_action(action=EXPORT_ACTION)
+
+    with transaction.atomic():
+        action = (
+            ActionInProgress.objects.select_for_update(skip_locked=True)
+            .filter(action=EXPORT_ACTION)
+            .first()
+        )
+
+        if action and action.in_progress:
+            ActionInProgress.objects.filter(pk=action.pk).update(in_progress=False)
+
+    return action is None
 
 
 def export_to_edi_import(user) -> str:
@@ -166,9 +200,13 @@ def export_to_edi_import(user) -> str:
     Reverse les factures dans les imports EDI, puis lance les post-traitements EDI.
     Tout est annulé en cas d'erreur ou d'arrêt : les factures sont reprises au lancement suivant.
     :return: bilan, vide s'il n'y a rien à faire
+    :raises ElectronicInvoiceError: reversement reporté ou interrompu
     """
     if not get_invoices_to_export().exists():
         return ""
+
+    if is_export_running():
+        raise ElectronicInvoiceError("Reversement EDI déjà en cours")
 
     get_action(action=EDI_ACTION)
     # Enregistrée avant de commencer : un arrêt brutal de Celery laisse cette trace en erreur
@@ -183,20 +221,22 @@ def export_to_edi_import(user) -> str:
     trace.invoices = True
     trace.errors = True
     trace.save()
+    # Visible des autres modules pendant tout le reversement
+    action = ActionInProgress.objects.filter(action=EXPORT_ACTION)
+    action.update(in_progress=True)
+    reason = ""
 
     try:
         with transaction.atomic():
-            # Un import EDI lancé entre-temps attend la fin de la transaction. Un arrêt brutal
-            # libère la ligne, alors que in_progress à True resterait bloqué
-            ActionInProgress.objects.select_for_update().get(action=EDI_ACTION)
+            # Un import EDI lancé entre-temps attend la fin de la transaction
+            list(
+                ActionInProgress.objects.select_for_update()
+                .filter(action__in=(EDI_ACTION, EXPORT_ACTION))
+                .order_by("action")
+            )
             reason = get_postponed_reason()
 
-            if reason:
-                trace.comment = f"Reversement EDI reporté : {reason}. {RETRY_TEXT}"
-                trace.save()
-                return trace.comment
-
-            if insert_invoices(trace):
+            if not reason and insert_invoices(trace):
                 params = {"uuid_identification": trace.uuid_identification}
 
                 with connection.cursor() as cursor:
@@ -211,14 +251,22 @@ def export_to_edi_import(user) -> str:
                 post_processing_all()
                 set_exclusions()
 
-    except Exception:
+    except Exception as error:
         LOGGER_EDI.exception("Pennylane : reversement EDI interrompu")
         trace.refresh_from_db()
         trace.comment = (
             f"Reversement EDI interrompu par une erreur, consulter les logs. {RETRY_TEXT}"
         )
         trace.save()
-        return trace.comment
+        raise ElectronicInvoiceError(trace.comment) from error
+
+    finally:
+        action.update(in_progress=False)
+
+    if reason:
+        trace.comment = f"Reversement EDI reporté : {reason}. {RETRY_TEXT}"
+        trace.save()
+        raise ElectronicInvoiceError(trace.comment)
 
     trace.time_to_process = (timezone.now() - trace.created_at).total_seconds()
     trace.save(update_fields=["time_to_process"])

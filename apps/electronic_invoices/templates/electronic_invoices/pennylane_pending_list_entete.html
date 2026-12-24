@@ -1,0 +1,16 @@
+{% extends "heron/list_table_courant.html" %}
+
+{% block right_side %}
+    {% if can_launch and invoices %}
+        <form id="pending_form" action="" method="post" style="padding: 5px;">
+            {% csrf_token %}
+            <button class="ui teal basic button" type="submit">
+                IMPORTER DANS EDI
+            </button>
+        </form>
+    {% endif %}
+    <a id="pending_refresh"
+       class="ui basic button"
+       href="{% url 'electronic_invoices:pennylane_pending_list' %}"
+       style="display: none;margin: 5px;">ACTUALISER LA LISTE</a>
+{% endblock right_side %}

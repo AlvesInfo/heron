@@ -18,6 +18,7 @@ from apps.electronic_invoices.models import (
 )
 from apps.electronic_invoices.tests.helpers_pennylane import cii
 from apps.electronic_invoices.tests.helpers_pennylane import ubl as ubl_without_vat
+from apps.parameters.bin.core import have_action_in_progress
 from apps.parameters.models import ActionInProgress, IconOriginChoice
 
 
@@ -220,6 +221,8 @@ def test_same_number_from_two_suppliers_waits_for_next_launch(api, launch, edi):
 
 def test_failure_cancels_everything_and_is_retried(api, launch, edi, monkeypatch):
     def crash():
+        # Le verrou est visible des autres modules pendant le reversement
+        assert have_action_in_progress()
         raise ValueError("boum")
 
     monkeypatch.setattr(exports_edi_import, "post_processing_all", crash)
@@ -231,6 +234,7 @@ def test_failure_cancels_everything_and_is_retried(api, launch, edi, monkeypatch
     trace = Trace.objects.get(trace_name__startswith="Reversement")
     assert (trace.errors, trace.created_numbers_records) == (True, 0)
     assert "interrompu" in trace.comment
+    assert not have_action_in_progress()
 
     # Reprise au lancement suivant
     monkeypatch.setattr(exports_edi_import, "post_processing_all", lambda: None)

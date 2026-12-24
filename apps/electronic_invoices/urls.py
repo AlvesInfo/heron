@@ -6,6 +6,8 @@ from apps.electronic_invoices.views import (
     # FACTURES EN ERREUR
     PennylaneErrorsList,
     pennylane_error_invalid,
+    # FACTURES EN ATTENTE
+    pennylane_pending_list,
 )
 
 app_name = "apps.electronic_invoices"
@@ -26,4 +28,6 @@ urlpatterns = [
             name="pennylane_error_invalid",
         ),
     ],
+    # Factures en attente de reversement dans les imports EDI
+    path("pennylane_pending_list/", pennylane_pending_list, name="pennylane_pending_list"),
 ]

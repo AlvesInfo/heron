@@ -117,6 +117,7 @@ def get_action(action: AnyStr = "import_edi_invoices"):
         "generate_pdf_invoices": "Génération de la facturation pdf",
         "rfa_generation": "Génération des RFA mensuelles",
         "send_mass_mail": "Envoi des emails de facturation",
+        "pennylane_to_edi": "Reversement des factures Pennylane dans les imports EDI",
     }
 
     # Si l'action n'existe pas on la créée

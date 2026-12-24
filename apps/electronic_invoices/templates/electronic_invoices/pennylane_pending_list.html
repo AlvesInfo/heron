@@ -1,0 +1,84 @@
+{% extends "heron/base_semantic.html" %}
+
+{% load static %}
+
+{% block menu_principal %}
+        {% include "heron/menu_principal.html" %}
+{% endblock menu_principal %}
+
+{% block content %}
+
+    {% include "electronic_invoices/pennylane_pending_list_entete.html" %}
+
+    <!-- Conteneur pour la jauge de progression -->
+    <div id="progress-container" style="display: none; margin: 20px 50px 0;"></div>
+
+    {% include "electronic_invoices/pennylane_pending_list_table.html" %}
+
+{% endblock content %}
+
+{% block script %}
+
+    <script src="{% static 'progress_polling.js' %}"></script>
+
+    <script>
+
+        $(document).ready(function () {
+
+            {% include "heron/base_data_table.html" %}
+
+            const showProgress = function (jobId) {
+                $(`#pending_form`).hide();
+                $(`#id_titre_table`).text("IMPORT EDI EN COURS ...").css("color", "teal");
+                $(`#progress-container`).show();
+
+                new ProgressPolling('progress-container', jobId, {
+                    title: 'Import des factures Pennylane dans EDI',
+                    icon: '🧾',
+                    showDetails: true,
+                    showStats: true,
+                    pollInterval: 1000,
+                    onComplete: function () {
+                        $(`#id_titre_table`).text("IMPORT EDI TERMINE");
+                        $(`#pending_table`).hide();
+                        $(`#pending_refresh`).show();
+                    },
+                    onError: function () {
+                        $(`#id_titre_table`).text("ERREUR ...").css("color", "red");
+                        $(`#pending_refresh`).show();
+                    }
+                });
+            };
+
+            {% if job_id %}
+                showProgress("{{ job_id|escapejs }}");
+            {% endif %}
+
+            $(`#pending_form`).on('submit', function (e) {
+                e.preventDefault();
+
+                $(this).hide();
+                $(`#id_titre_table`).text("LANCEMENT PATIENTEZ ...").css("color", "teal");
+
+                $.ajax({
+                    url: "{% url 'electronic_invoices:pennylane_pending_list' %}",
+                    type: 'POST',
+                    data: $(this).serialize(),
+                    success: function (response) {
+                        if (!response.success) {
+                            location.reload();
+                            return;
+                        }
+
+                        showProgress(response.job_id);
+                    },
+                    error: function () {
+                        location.reload();
+                    }
+                });
+            });
+        });
+
+    </script>
+
+{% endblock script %}
