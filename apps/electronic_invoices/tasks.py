@@ -18,6 +18,7 @@ from celery import shared_task
 from heron.loggers import LOGGER_EDI
 from apps.core.bin.clean_celery import clean_memory
 from apps.core.models import SSEProgress
+from apps.electronic_invoices.exports.exports_edi_import import export_to_edi_import
 from apps.electronic_invoices.imports.imports_pennylane_pool import import_pennylane_invoices
 from apps.users.models import User
 
@@ -32,7 +33,10 @@ def launch_pennylane_import(user_pk, job_id):
     progress = SSEProgress.objects.get(job_id=job_id)
 
     try:
-        summary = import_pennylane_invoices(User.objects.get(pk=user_pk), progress)
+        user = User.objects.get(pk=user_pk)
+        summary = import_pennylane_invoices(user, progress)
+        exported = export_to_edi_import(user)
+        summary = f"{summary}. {exported}" if exported else summary
     except Exception:
         LOGGER_EDI.exception("Pennylane : récupération interrompue")
         progress.mark_as_failed(

@@ -20,12 +20,14 @@ def user(db):
 
 @pytest.fixture
 def api(monkeypatch, settings, tmp_path):
-    """Pennylane simulé et répertoires temporaires"""
+    """Pennylane simulé et répertoires temporaires, sans le reversement EDI (fixture edi)"""
+    from apps.electronic_invoices import tasks
     from apps.electronic_invoices.tests.helpers_pennylane import FakePennylane
 
     settings.PENNYLANE_API_TOKEN = "jeton"
     settings.PENNYLANE_DIR = tmp_path / "processing"
     settings.BACKUP_PENNYLANE = tmp_path / "backup"
+    monkeypatch.setattr(tasks, "export_to_edi_import", lambda _: "")
     fake = FakePennylane()
     monkeypatch.setattr(
         requests.Session, "get", lambda _, url, **kwargs: fake.get(url, **kwargs)
