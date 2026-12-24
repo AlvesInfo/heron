@@ -87,7 +87,7 @@ def invoice_search_list(request):
     except EmptyPage:
         invoices = paginator.page(paginator.num_pages)
 
-    count = invoices_filter.qs.count()
+    count = paginator.count
     titre_count = ""
 
     if count == 1:

@@ -11,6 +11,10 @@ from apps.rfa.models import ClientSupplierExclusion
 class ClientSupplierExclusionForm(forms.ModelForm):
     """Form pour les exclusions des clients"""
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["maison"].queryset = self.fields["maison"].queryset.select_related("cct")
+
     class Meta:
         """class Meta"""
 

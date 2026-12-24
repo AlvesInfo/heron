@@ -221,6 +221,7 @@ class MaisonSupllierExclusionForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["third_party_num"].queryset = Society.objects.filter(in_use=True)
+        self.fields["cct_uuid_identification"].queryset = Maison.objects.select_related("cct")
 
     class Meta:
         model = MaisonSupllierExclusion

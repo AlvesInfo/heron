@@ -85,9 +85,9 @@ def get_rows(parmas_dict: Dict):
 
     return [
         (row.cct_uuid_identification.name, row.cct_uuid_identification.cct, row.cct_identifier)
-        for row in SupplierCct.objects.filter(**parmas_dict).order_by(
-            "cct_uuid_identification__name"
-        )
+        for row in SupplierCct.objects.filter(**parmas_dict)
+        .select_related("cct_uuid_identification")
+        .order_by("cct_uuid_identification__name")
     ]
 
 

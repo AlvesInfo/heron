@@ -339,8 +339,24 @@ class GenericExcel:
         else:
             self.workbook = xlsxwriter.Workbook(excel_workbooks[0])
         self.worksheets = []
+        self._formats = {}
         for sheet in excel_workbooks[1]:
             self.worksheets.append(self.workbook.add_worksheet(sheet))
+
+    def get_format(self, style):
+        """
+        Format des cellules, créé une seule fois par style : un format par cellule triple la durée
+        des gros exports
+            :param style: dictionnaire du style
+            :return: format xlsxwriter
+        """
+        # L'ordre du style compte : "border" puis "left" ne donne pas "left" puis "border"
+        key = tuple(style.items()) if style else None
+
+        if key not in self._formats:
+            self._formats[key] = self.workbook.add_format(style)
+
+        return self._formats[key]
 
     def write_headers_h(self, num_sheet, row, col, valeurs, styles=None):
         """
@@ -498,7 +514,7 @@ class GenericExcel:
         wsexcel = self.worksheets[feuille]
 
         if style:
-            f_m = self.workbook.add_format(style)
+            f_m = self.get_format(style)
             wsexcel.write(row, col, valeur, f_m)
         else:
             wsexcel.write(row, col, valeur)
@@ -529,7 +545,7 @@ class GenericExcel:
         for num in range(nb_col):
             val = valeurs[num]
             if styles:
-                f_m = self.workbook.add_format(f_o[num])
+                f_m = self.get_format(f_o[num])
                 wsexcel.write(row, col, val, f_m)
             else:
                 wsexcel.write(row, col, val)
