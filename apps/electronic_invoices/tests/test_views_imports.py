@@ -1,4 +1,5 @@
 """Tests de l'import Pennylane dans l'écran des imports EDI"""
+
 from unittest import mock
 
 import pytest
@@ -37,7 +38,8 @@ def test_launch(screen, client, user, settings, monkeypatch):
 
     settings.PENNYLANE_API_TOKEN = ""
     page = screen()
-    assert "PENNYLANE_API_TOKEN" in page and BUTTON not in page
+    assert "PENNYLANE_API_TOKEN" in page
+    assert BUTTON not in page
     assert client.post(url).json() == {"success": False}
 
     settings.PENNYLANE_API_TOKEN = "jeton"
@@ -50,7 +52,8 @@ def test_launch(screen, client, user, settings, monkeypatch):
 
     # Un deuxième clic ne lance pas une deuxième récupération
     page = screen()
-    assert "déjà en cours" in page and BUTTON not in page
+    assert "déjà en cours" in page
+    assert BUTTON not in page
     assert client.post(url).json() == {"success": False}
     delay.assert_called_once()
 
@@ -60,7 +63,8 @@ def test_other_action_hides_the_button(screen):
 
     page = screen()
 
-    assert "déjà en cours" in page and BUTTON not in page
+    assert "déjà en cours" in page
+    assert BUTTON not in page
 
 
 def test_hidden_from_other_users(screen, user):
@@ -69,4 +73,5 @@ def test_hidden_from_other_users(screen, user):
 
     page = screen()
 
-    assert "FICHIERS EDI" in page and "FACTURES PENNYLANE" not in page
+    assert "FICHIERS EDI" in page
+    assert "FACTURES PENNYLANE" not in page

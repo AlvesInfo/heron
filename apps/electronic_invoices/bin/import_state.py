@@ -1,6 +1,5 @@
-# pylint: disable=E0401
-"""
-FR : Module de l'état de la récupération des factures Pennylane
+"""FR : Module de l'état de la récupération des factures Pennylane.
+
 EN : Pennylane invoices import state module
 
 Commentaire:
@@ -11,6 +10,7 @@ created by: Paulo ALVES
 modified at: 2026-12-24
 modified by: Paulo ALVES
 """
+
 from datetime import timedelta
 
 from django.conf import settings
@@ -23,7 +23,7 @@ TASK_TYPE = "pennylane_import"
 
 
 def get_import_state() -> dict:
-    """Ce qui permet ou empêche de lancer la récupération, pour l'écran des imports EDI"""
+    """Ce qui permet ou empêche de lancer la récupération, pour l'écran des imports EDI."""
     return {
         "token_missing": not settings.PENNYLANE_API_TOKEN,
         "start_month": get_start_month(),

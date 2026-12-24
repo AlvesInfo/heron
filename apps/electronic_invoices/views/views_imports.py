@@ -1,6 +1,5 @@
-# pylint: disable=E0401
-"""
-FR : Module des vues des factures électroniques
+"""FR : Module des vues des factures électroniques.
+
 EN : Electronic invoices views module
 
 Commentaire:
@@ -11,6 +10,7 @@ created by: Paulo ALVES
 modified at: 2026-12-23
 modified by: Paulo ALVES
 """
+
 import uuid
 
 from django.http import JsonResponse
@@ -23,7 +23,7 @@ from apps.electronic_invoices.tasks import launch_pennylane_import
 
 @require_POST
 def import_pennylane(request):
-    """Lance la récupération des factures Pennylane, depuis l'écran des imports EDI"""
+    """Lance la récupération des factures Pennylane, depuis l'écran des imports EDI."""
     state = get_import_state()
 
     if state["in_progress"] or state["token_missing"] or not state["start_month"]:
