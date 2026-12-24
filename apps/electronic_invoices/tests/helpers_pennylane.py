@@ -1,5 +1,6 @@
 """Factures d'essai et API Pennylane simulée"""
 import io
+import json
 
 import requests
 from PyPDF2 import PdfWriter
@@ -110,9 +111,10 @@ class FakePennylane:
 
         if url == INVOICES_URL:
             page = int(params.get("cursor", 0))
+            after_id = json.loads(params.get("filter", '[{"value": 0}]'))[0]["value"]
             has_more = page + 1 < len(self.pages)
             response.json = lambda: {
-                "items": self.pages[page],
+                "items": [item for item in self.pages[page] if item["id"] > after_id],
                 "has_more": has_more,
                 "next_cursor": str(page + 1) if has_more else None,
             }

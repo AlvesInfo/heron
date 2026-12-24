@@ -1,7 +1,9 @@
 """Tests de l'import des factures électroniques Pennylane"""
+from datetime import timedelta
 from unittest import mock
 
 import requests
+from django.utils import timezone
 
 from apps.data_flux.models import Trace
 from apps.electronic_invoices.bin.api_pennylane import INVOICES_URL
@@ -79,6 +81,25 @@ def test_error_on_one_invoice_does_not_stop_the_others(api, launch, settings):
     launch()
     assert ElectronicInvoice.objects.count() == 2
     assert list(settings.PENNYLANE_DIR.iterdir()) == []
+
+
+def test_only_recent_invoices_are_read_again(api, launch):
+    api.add(1, b"<autre/>")
+    api.add(2, ubl("F-2"))
+    api.pages.append([])
+    api.add(3, b"<autre/>", page=1)
+    launch()
+    recorded = ElectronicInvoice.objects.filter(pennylane_id=2)
+
+    # Moins de 60 jours : tout est relu, les factures en erreur sont retentées
+    recorded.update(created_at=timezone.now() - timedelta(days=59))
+    assert launch().failed_items == 2
+
+    # Au-delà : la lecture repart après la dernière facture enregistrée, page suivante comprise
+    recorded.update(created_at=timezone.now() - timedelta(days=61))
+    api.calls.clear()
+    assert launch().failed_items == 1
+    assert {url for url, _ in api.calls} == {INVOICES_URL, FILES_HOST + "3"}
 
 
 def test_api_error_is_reported(api, launch, monkeypatch):

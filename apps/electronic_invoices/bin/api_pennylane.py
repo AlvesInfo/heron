@@ -13,6 +13,8 @@ created by: Paulo ALVES
 modified at: 2026-12-24
 modified by: Paulo ALVES
 """
+import json
+
 import requests
 from django.conf import settings
 from requests.adapters import HTTPAdapter
@@ -44,14 +46,16 @@ def get(session: requests.Session, url: str, params: dict = None) -> requests.Re
     return response
 
 
-def get_pages(session: requests.Session):
+def get_pages(session: requests.Session, after_id: int | None = None):
     """
     Pages des factures fournisseurs, de la plus ancienne à la plus récente.
     Les fichiers se téléchargent page par page, car leurs liens expirent après 30 minutes.
+    :param after_id: ne lit que les factures d'id supérieur, toutes si None
     """
-    # shortcut: relit toute la liste (100 factures par appel) à chaque lancement,
-    # passer à /changelogs/supplier_invoices si cela devient trop long
     params = {"limit": 100, "sort": "id"}
+
+    if after_id is not None:
+        params["filter"] = json.dumps([{"field": "id", "operator": "gt", "value": after_id}])
 
     while True:
         page = get(session, INVOICES_URL, params).json()

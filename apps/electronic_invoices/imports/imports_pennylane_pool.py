@@ -11,6 +11,10 @@ created by: Paulo ALVES
 modified at: 2026-12-24
 modified by: Paulo ALVES
 """
+from datetime import timedelta
+
+from django.db.models import Max
+from django.utils import timezone
 from django.utils.html import escape
 
 from heron.loggers import LOGGER_EDI
@@ -19,6 +23,21 @@ from apps.electronic_invoices.bin.api_pennylane import get, get_file_url, get_pa
 from apps.electronic_invoices.bin.make_insertion_electronic_invoices import import_file
 from apps.electronic_invoices.exceptions import ElectronicInvoiceError
 from apps.electronic_invoices.models import ElectronicInvoice
+
+# Une facture en erreur n'est pas en base : cette marge permet de la retenter à chaque lancement
+RETRY_DAYS = 60
+
+
+def get_last_id() -> int | None:
+    """
+    Id Pennylane à partir duquel relire la liste, None pour tout relire.
+    Les id suivent l'ordre de création dans Pennylane.
+    """
+    limit = timezone.now() - timedelta(days=RETRY_DAYS)
+
+    return ElectronicInvoice.objects.filter(created_at__lt=limit).aggregate(
+        last_id=Max("pennylane_id")
+    )["last_id"]
 
 
 def import_pennylane_invoices(user, progress) -> str:
@@ -31,7 +50,7 @@ def import_pennylane_invoices(user, progress) -> str:
     session = get_session()
     created, duplicates, errors, not_electronic = 0, [], [], 0
 
-    for items in get_pages(session):
+    for items in get_pages(session, get_last_id()):
         known = set(
             ElectronicInvoice.objects.filter(
                 pennylane_id__in=[item["id"] for item in items]
