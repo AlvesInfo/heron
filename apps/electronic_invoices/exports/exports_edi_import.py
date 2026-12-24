@@ -29,6 +29,7 @@ from apps.parameters.bin.core import get_action, have_send_email_without_finaliz
 from apps.parameters.models import ActionInProgress
 
 EDI_ACTION = "import_edi_invoices"
+RETRY_TEXT = "Les factures seront reprises à la prochaine récupération"
 
 
 def get_suppliers() -> dict:
@@ -44,7 +45,11 @@ def get_suppliers() -> dict:
 
 
 def get_supplier_ident(invoice, suppliers: dict) -> str:
-    """N° de TVA, SIREN ou SIRET du vendeur, celui qui est dans une fiche tiers"""
+    """
+    N° de TVA, SIREN ou SIRET du vendeur, celui qui est dans une fiche tiers.
+    Tiers inconnu : le premier, qui sera ajouté à la fiche choisie dans l'écran des factures
+    sans tiers X3, comme pour les imports EDI.
+    """
     identifiers = [
         "".join(value.split())
         for value in (
@@ -52,29 +57,34 @@ def get_supplier_ident(invoice, suppliers: dict) -> str:
             invoice.seller_legal_id,
             *(item.identifier for item in invoice.seller_identifiers.all()),
         )
-        if value
+        if value and len(value) <= 20
     ]
 
-    for identifier in identifiers:
-        if identifier in suppliers:
-            return identifier
+    # Sans identifiant, le choix du tiers s'appliquerait à tous les vendeurs dans ce cas
+    if not identifiers:
+        raise ElectronicInvoiceError("aucun identifiant du fournisseur dans la facture")
 
-    raise ElectronicInvoiceError(
-        "fournisseur inconnu, ajouter dans l'identifiant centrale de sa fiche tiers : "
-        f"{identifiers[0] if identifiers else invoice.seller_name}"
+    return next((item for item in identifiers if item in suppliers), identifiers[0])
+
+
+def get_invoices_to_export():
+    """Factures à reverser : ni déjà reversées, ni en erreur, ni invalidées"""
+    return ElectronicInvoice.objects.filter(
+        export=False, error=False, invalid=False, xml__isnull=False
     )
 
 
 def insert_invoices(trace) -> int:
     """
     Insère les factures à reverser, et note le motif sur celles qui ne peuvent pas l'être.
-    Celles-ci sont retentées à chaque lancement, tant qu'elles ne sont pas invalidées.
+    Celles-ci passent en erreur et ne sont plus reversées.
     :return: nombre de factures reversées
     """
     suppliers = get_suppliers()
-    exported, errors, done, numbers, postponed = [], [], set(), set(), 0
+    exported, errors, done, numbers = [], [], set(), set()
+    unknown = postponed = 0
     invoices = (
-        ElectronicInvoice.objects.filter(export=False, invalid=False, xml__isnull=False)
+        get_invoices_to_export()
         .defer("xml")
         .order_by("pennylane_id")
         .prefetch_related("lines__allowances", "allowances", "seller_identifiers")
@@ -83,12 +93,15 @@ def insert_invoices(trace) -> int:
     for invoice in invoices:
         try:
             supplier_ident = get_supplier_ident(invoice, suppliers)
-            key = (suppliers[supplier_ident], invoice.invoice_number, invoice.invoice_year)
+            third_party_num = suppliers.get(supplier_ident)
+            key = (third_party_num, invoice.invoice_number, invoice.invoice_year)
             rows = get_edi_rows(invoice, supplier_ident, trace.uuid_identification)
 
             # Le contrôle des imports EDI garderait la dernière arrivée et supprimerait l'autre
-            if key in done or check_invoice_exists(*key):
-                raise ElectronicInvoiceError(f"déjà présente dans Heron pour le tiers {key[0]}")
+            if third_party_num and (key in done or check_invoice_exists(*key)):
+                raise ElectronicInvoiceError(
+                    f"déjà présente dans Heron pour le tiers {third_party_num}"
+                )
 
         except ElectronicInvoiceError as error:
             invoice.error, invoice.error_text = True, str(error)
@@ -102,19 +115,28 @@ def insert_invoices(trace) -> int:
             postponed += 1
             continue
 
+        if not third_party_num:
+            for row in rows:
+                # Régime du tiers inconnu : les factures électroniques sont franco-françaises
+                row.vat_regime = "FRA"
+                # Vide et non null, sinon l'écart de centimes de TVA n'est pas réparti
+                row.third_party_num = ""
+
         EdiImport.objects.bulk_create(rows)
         done.add(key)
         numbers.add(invoice.invoice_number)
         exported.append(invoice.pk)
+        unknown += not third_party_num
 
-    ElectronicInvoice.objects.filter(pk__in=exported).update(
-        export=True, error=False, error_text=None
-    )
+    ElectronicInvoice.objects.filter(pk__in=exported).update(export=True)
     # Avant les post-traitements : ils complètent eux-mêmes la trace en base
     summary = (
         f"{len(exported)} facture(s) reversée(s) dans les imports EDI, "
         f"{len(errors)} non reversée(s)"
     )
+
+    if unknown:
+        summary += f", {unknown} sans tiers X3 à compléter"
 
     if postponed:
         summary += f", {postponed} reportée(s) au prochain lancement (n° déjà dans ce lot)"
@@ -128,65 +150,77 @@ def insert_invoices(trace) -> int:
     return len(exported)
 
 
+def get_postponed_reason() -> str:
+    """Motif qui empêche de toucher aux imports EDI pour le moment, vide s'il n'y en a pas"""
+    if have_send_email_without_finalize():
+        return "la facturation est envoyée par mail mais non finalisée"
+
+    if ActionInProgress.objects.filter(in_progress=True).exists():
+        return "un import EDI ou une facturation est en cours"
+
+    return ""
+
+
 def export_to_edi_import(user) -> str:
     """
     Reverse les factures dans les imports EDI, puis lance les post-traitements EDI.
-    Tout est annulé en cas d'erreur : les factures sont alors reprises au lancement suivant.
+    Tout est annulé en cas d'erreur ou d'arrêt : les factures sont reprises au lancement suivant.
     :return: bilan, vide s'il n'y a rien à faire
     """
-    if not ElectronicInvoice.objects.filter(
-        export=False, invalid=False, xml__isnull=False
-    ).exists():
+    if not get_invoices_to_export().exists():
         return ""
 
-    if have_send_email_without_finalize():
-        return "Reversement EDI reporté : la facturation est envoyée par mail mais non finalisée"
-
     get_action(action=EDI_ACTION)
-    action = ActionInProgress.objects.filter(action=EDI_ACTION)
-
-    # Même verrou que les imports EDI
-    if (
-        ActionInProgress.objects.filter(in_progress=True).exists()
-        or not action.filter(in_progress=False).update(in_progress=True)
-    ):
-        return "Reversement EDI reporté : un import EDI ou une facturation est en cours"
+    # Enregistrée avant de commencer : un arrêt brutal de Celery laisse cette trace en erreur
+    trace = get_trace(
+        "Reversement Pennylane dans les imports EDI",
+        "electronic_invoices",
+        "electronic_invoices",
+        FLOW_NAME,
+        f"Reversement EDI non terminé : il est en cours ou a été arrêté. {RETRY_TEXT}",
+    )
+    trace.created_by = user
+    trace.invoices = True
+    trace.errors = True
+    trace.save()
 
     try:
-        trace = get_trace(
-            "Reversement Pennylane dans les imports EDI",
-            "electronic_invoices",
-            "electronic_invoices",
-            FLOW_NAME,
-            "",
+        with transaction.atomic():
+            # Un import EDI lancé entre-temps attend la fin de la transaction. Un arrêt brutal
+            # libère la ligne, alors que in_progress à True resterait bloqué
+            ActionInProgress.objects.select_for_update().get(action=EDI_ACTION)
+            reason = get_postponed_reason()
+
+            if reason:
+                trace.comment = f"Reversement EDI reporté : {reason}. {RETRY_TEXT}"
+                trace.save()
+                return trace.comment
+
+            if insert_invoices(trace):
+                params = {"uuid_identification": trace.uuid_identification}
+
+                with connection.cursor() as cursor:
+                    cursor.execute(SQL_QTY, params)
+                    post_general(trace.uuid_identification, cursor)
+
+                # Null comme pour les imports EDI : aucun article n'est créé sans tiers
+                EdiImport.objects.filter(**params, third_party_num="").update(
+                    third_party_num=None
+                )
+
+                post_processing_all()
+                set_exclusions()
+
+    except Exception:
+        LOGGER_EDI.exception("Pennylane : reversement EDI interrompu")
+        trace.refresh_from_db()
+        trace.comment = (
+            f"Reversement EDI interrompu par une erreur, consulter les logs. {RETRY_TEXT}"
         )
-        trace.created_by = user
-        trace.invoices = True
+        trace.save()
+        return trace.comment
 
-        try:
-            with transaction.atomic():
-                if insert_invoices(trace):
-                    params = {"uuid_identification": trace.uuid_identification}
+    trace.time_to_process = (timezone.now() - trace.created_at).total_seconds()
+    trace.save(update_fields=["time_to_process"])
 
-                    with connection.cursor() as cursor:
-                        cursor.execute(SQL_QTY, params)
-                        post_general(trace.uuid_identification, cursor)
-
-                    post_processing_all()
-                    set_exclusions()
-
-        except Exception:
-            LOGGER_EDI.exception("Pennylane : reversement EDI interrompu")
-            trace.comment = "Reversement EDI interrompu, consulter les logs"
-            trace.created_numbers_records = 0
-            trace.errors = True
-            trace.save()
-            return trace.comment
-
-        trace.time_to_process = (timezone.now() - trace.created_at).total_seconds()
-        trace.save(update_fields=["time_to_process"])
-
-        return trace.comment.split("<br>", maxsplit=1)[0]
-
-    finally:
-        action.update(in_progress=False)
+    return trace.comment.split("<br>", maxsplit=1)[0]
