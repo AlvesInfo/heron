@@ -111,6 +111,9 @@ def get_edi_rows(invoice, supplier_ident: str, uuid_identification) -> list:
         "invoice_amount_with_tax": amount_with_tax,
         "purchase_invoice": True,
         "sale_invoice": True,
+        # Fournisseurs français uniquement : la TVA de la facture fait foi, pas le régime de la
+        # fiche tiers, qui n'est lu par le post-traitement EDI que si celui-ci est vide
+        "vat_regime": "FRA",
         "origin_id": 1,
     }
     rows = []

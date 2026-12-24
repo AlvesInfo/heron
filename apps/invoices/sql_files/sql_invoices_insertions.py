@@ -249,7 +249,10 @@ SQL_PURCHASES_INVOICES = sql.SQL(
             "eee"."invoice_date",
             "eee"."invoice_month",
             "eee"."invoice_year",
-            coalesce("apa"."vat_regime", 'FRA') as "vat_regime",
+            case
+                when "pny"."invoice_number" is not null then 'FRA'
+                else coalesce("apa"."vat_regime", 'FRA')
+            end as "vat_regime",
             "eee"."invoice_amount_without_tax",
             "eee"."invoice_amount_tax",
             "eee"."invoice_amount_with_tax",
@@ -297,6 +300,15 @@ SQL_PURCHASES_INVOICES = sql.SQL(
             on "aa"."auuid" = "bs"."payment_condition_supplier"
         ) "apa"
         on "apa"."third_party_num" = "eee"."third_party_num"
+        -- Factures électroniques : françaises, quel que soit le régime de la fiche tiers
+        left join (
+            select distinct "third_party_num", "invoice_number", "invoice_year"
+            from "edi_ediimport"
+            where "flow_name" = 'Pennylane'
+        ) "pny"
+        on "pny"."third_party_num" = "eee"."third_party_num"
+        and "pny"."invoice_number" = "eee"."invoice_number"
+        and "pny"."invoice_year" = "eee"."invoice_year"
         left join (
             select 
                 "uuid_identification", 
@@ -489,7 +501,10 @@ SQL_PURCHASE_FOR_EXPORT_X3 = sql.SQL(
             "isi"."third_party_num" as "tiers_payeur",
             "isi"."invoice_date" as "date_depart_echeance",
             "cpc"."code_plan_sage",
-            coalesce("bsi"."vat_sheme_supplier", '') as "regime_tva_tiers",
+            case
+                when "pny"."invoice_number" is not null then 'FRA'
+                else coalesce("bsi"."vat_sheme_supplier", '')
+            end as "regime_tva_tiers",
             case 
                 when "cpt"."invoice_type" = '380'
                 then 'Facture'
@@ -500,6 +515,15 @@ SQL_PURCHASE_FOR_EXPORT_X3 = sql.SQL(
         on "isi"."code_center" = "cpc"."code"
         join "book_society" "bsi"
           on "isi"."third_party_num" = "bsi"."third_party_num" 
+        -- Lues dans les imports : les détails des factures ne sont pas encore insérés
+        left join (
+            select distinct "third_party_num", "invoice_number", "invoice_year"
+            from "edi_ediimport"
+            where "flow_name" = 'Pennylane'
+        ) "pny"
+        on "pny"."third_party_num" = "isi"."third_party_num"
+        and "pny"."invoice_number" = "isi"."invoice_number"
+        and "pny"."invoice_year" = "isi"."invoice_year"
         left join "centers_purchasing_typefacture" "cpt"
         on "cpt"."purchase_type_facture" = "isi"."invoice_type"
         and "cpt"."child_center" = "isi"."code_center" 

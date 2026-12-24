@@ -1,12 +1,15 @@
 """Tests du reversement des factures électroniques dans les imports EDI"""
 from datetime import date
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from django.urls import reverse
 
+from apps.accountancy.models import VatRatSage, VatSage
 from apps.book.models import Society
 from apps.data_flux.models import Trace
+from apps.edi.bin.edi_post_processing_pool import post_general
 from apps.edi.models import EdiImport, EdiImportControl
 from apps.electronic_invoices import tasks
 from apps.electronic_invoices.bin.edi_import_rows import get_edi_rows
@@ -20,7 +23,7 @@ from apps.electronic_invoices.models import (
 from apps.electronic_invoices.tests.helpers_pennylane import cii
 from apps.electronic_invoices.tests.helpers_pennylane import ubl as ubl_without_vat
 from apps.parameters.bin.core import have_action_in_progress
-from apps.parameters.models import ActionInProgress, IconOriginChoice
+from apps.parameters.models import ActionInProgress, IconOriginChoice, UnitChoices
 
 
 @pytest.fixture
@@ -166,7 +169,7 @@ def test_export_follows_the_import(api, launch, edi):
     # Tiers inconnu : insérée quand même, à compléter dans l'écran des factures sans tiers X3
     unknown = EdiImport.objects.get(invoice_number="F-2")
     assert (unknown.supplier_ident, unknown.third_party_num) == ("555555555", None)
-    assert (unknown.vat_regime, row.vat_regime) == ("FRA", None)
+    assert (unknown.vat_regime, row.vat_regime) == ("FRA", "FRA")
     # Facture sans ligne : visible dans l'écran des erreurs et dans la trace
     refused = ElectronicInvoice.objects.get(pennylane_id=3)
     assert (refused.export, refused.error) == (False, True)
@@ -297,3 +300,33 @@ def test_export_waits_for_running_action(api, launch, edi):
     ActionInProgress.objects.all().delete()
     assert "1 facture(s) reversée(s)" in launch().completion_message
     assert EdiImport.objects.count() == 1
+
+
+@pytest.mark.parametrize("supplier_regime", ["FRA", "CEE", "DEL", None])
+def test_vat_code_comes_from_the_invoice(api, launch, edi, monkeypatch, supplier_regime):
+    """La TVA de la facture fait foi, quel que soit le régime de la fiche tiers"""
+    monkeypatch.setattr(exports_edi_import, "post_general", post_general)
+    UnitChoices.objects.get_or_create(num=1)
+    for vat, regime, rate in (
+        ("001", "FRA", 20),
+        ("004", "FRA", 0),
+        ("005", "FRA", 20),
+        ("011", "CEE", 0),
+        ("015", "CEE", 20),
+    ):
+        VatSage.objects.create(vat=vat, vat_regime=regime, auuid=uuid4())
+        VatRatSage.objects.create(
+            vat_id=vat, rate=rate, vat_start_date=date(2014, 1, 1), auuid=uuid4()
+        )
+    Society.objects.filter(third_party_num="ETUI001").update(vat_sheme_supplier=supplier_regime)
+    api.add(1, ubl("F-1"))
+    exempt = ubl("F-2").replace(b"<cbc:Percent>20<", b"<cbc:Percent>0<")
+    exempt = exempt.replace(b"<cbc:ID>S<", b"<cbc:ID>E<").replace(b">120.00", b">100.00")
+    api.add(2, exempt)
+
+    launch()
+
+    assert set(EdiImport.objects.values_list("invoice_number", "vat", "vat_regime")) == {
+        ("F-1", "001", "FRA"),
+        ("F-2", "004", "FRA"),
+    }

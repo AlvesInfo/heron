@@ -52,7 +52,7 @@
                     <td style="text-align: left;">
                         {{ article.reference|default_if_none:'' }} - {{ article.libelle|default_if_none:'' }}
                     </td>
-                    <td style="{% if not article.axe_pro %}background-color: #ffdae0;{% endif %}">
+                    <td>
                         {{ article.pro|default_if_none:'' }}
                     </td>
                     <td style="">

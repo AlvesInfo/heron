@@ -173,8 +173,6 @@ def insert_invoices(trace) -> int:
 
         if not third_party_num:
             for row in rows:
-                # Régime du tiers inconnu : les factures électroniques sont franco-françaises
-                row.vat_regime = "FRA"
                 # Vide et non null, sinon l'écart de centimes de TVA n'est pas réparti
                 row.third_party_num = ""
 

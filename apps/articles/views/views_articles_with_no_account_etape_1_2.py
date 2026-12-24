@@ -28,14 +28,19 @@ def articles_without_account_list(request):
     page = request.GET.get("page")
 
     if page is None:
-        # On met à jour les comptes comptable des articles
-        set_update_articles_confict_account()
-
         # Mise à jour des articles de la table edi_ediimport avec les axes de la table articles
         update_axes_edi()
 
     limit = 100
     articles_without_account_queryset = EdiImport.objects.raw(articles_acuitis_without_accounts)
+
+    if page is None and articles_without_account_queryset:
+        # La création parcourt tous les articles : on ne la lance que s'il manque des comptes
+        set_update_articles_confict_account()
+        articles_without_account_queryset = EdiImport.objects.raw(
+            articles_acuitis_without_accounts
+        )
+
     # print(str(articles_without_account_queryset.query))
     paginator = Paginator(articles_without_account_queryset, limit)
 
