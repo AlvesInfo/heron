@@ -1,4 +1,5 @@
 """Le nombre de requêtes des listes de clients ne dépend pas du nombre de clients"""
+
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext

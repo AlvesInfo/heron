@@ -1,6 +1,5 @@
-# pylint: disable=E0401
-"""
-FR : Emplacement (XPath) de chaque colonne des factures électroniques, en CII et en UBL
+"""FR : Emplacement (XPath) de chaque colonne des factures électroniques, en CII et en UBL.
+
      Factur-X embarque un XML CII.
 EN : Location (XPath) of each electronic invoices column, in CII and in UBL
 
@@ -12,6 +11,7 @@ created by: Paulo ALVES
 modified at: 2026-12-23
 modified by: Paulo ALVES
 """
+
 from apps.electronic_invoices.models import (
     ElectronicInvoiceAllowance,
     ElectronicInvoiceDocument,
@@ -57,7 +57,7 @@ UBL_SEPA = "cac:PartyIdentification/cbc:ID[@schemeID='SEPA']"
 
 
 def address(prefix: str, cii: str, ubl: str) -> dict:
-    """Colonnes d'une adresse"""
+    """Colonnes d'une adresse."""
     return {
         f"{prefix}_address_1": (cii + "ram:LineOne", ubl + "cbc:StreetName"),
         f"{prefix}_address_2": (cii + "ram:LineTwo", ubl + "cbc:AdditionalStreetName"),
@@ -73,7 +73,7 @@ def address(prefix: str, cii: str, ubl: str) -> dict:
 
 
 def party(prefix: str, cii: str, ubl: str) -> dict:
-    """Colonnes communes au vendeur et à l'acheteur"""
+    """Colonnes communes au vendeur et à l'acheteur."""
     contact = cii + "ram:DefinedTradeContact/"
 
     return {
@@ -143,8 +143,10 @@ HEADER = {
     "project_reference": (
         AGREEMENT + "ram:SpecifiedProcuringProject/ram:ID",
         # Un avoir UBL n'a pas de ProjectReference
-        "cac:ProjectReference/cbc:ID"
-        " | cac:AdditionalDocumentReference[cbc:DocumentTypeCode='50']/cbc:ID",
+        (
+            "cac:ProjectReference/cbc:ID"
+            " | cac:AdditionalDocumentReference[cbc:DocumentTypeCode='50']/cbc:ID"
+        ),
     ),
     "contract_reference": (
         AGREEMENT + "ram:ContractReferencedDocument/ram:IssuerAssignedID",
@@ -356,8 +358,10 @@ HEADER_GROUPS = {
             "means_code": ("ram:TypeCode", "cbc:PaymentMeansCode"),
             "means_text": ("ram:Information", "cbc:PaymentMeansCode/@name"),
             "account": (
-                "ram:PayeePartyCreditorFinancialAccount/ram:IBANID"
-                " | ram:PayeePartyCreditorFinancialAccount/ram:ProprietaryID",
+                (
+                    "ram:PayeePartyCreditorFinancialAccount/ram:IBANID"
+                    " | ram:PayeePartyCreditorFinancialAccount/ram:ProprietaryID"
+                ),
                 "cac:PayeeFinancialAccount/cbc:ID",
             ),
             "account_name": (
@@ -404,8 +408,10 @@ HEADER_GROUPS = {
             # 50 et 130 : appel d'offres (projet en UBL) et objet facturé, dans l'entête
             AGREEMENT + "ram:AdditionalReferencedDocument"
             "[not(ram:TypeCode='50' or ram:TypeCode='130')]",
-            "cac:AdditionalDocumentReference"
-            "[not(cbc:DocumentTypeCode='50' or cbc:DocumentTypeCode='130')]",
+            (
+                "cac:AdditionalDocumentReference"
+                "[not(cbc:DocumentTypeCode='50' or cbc:DocumentTypeCode='130')]"
+            ),
         ),
         {
             "reference": ("ram:IssuerAssignedID", "cbc:ID"),
@@ -467,8 +473,7 @@ LINE = {
         "cbc:InvoicedQuantity/@unitCode | cbc:CreditedQuantity/@unitCode",
     ),
     "net_amount": (
-        LINE_SETTLEMENT
-        + "ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount",
+        LINE_SETTLEMENT + "ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount",
         "cbc:LineExtensionAmount",
     ),
     "order_line_reference": (

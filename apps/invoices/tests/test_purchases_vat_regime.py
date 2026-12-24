@@ -1,4 +1,5 @@
 """Tests du régime de TVA des en-têtes de factures d'achat, envoyé à X3 (colonne VAC)"""
+
 from datetime import date
 
 import pytest

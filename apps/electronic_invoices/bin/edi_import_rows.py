@@ -1,6 +1,5 @@
-# pylint: disable=E0401
-"""
-FR : Module de conversion d'une facture électronique en lignes d'import EDI
+"""FR : Module de conversion d'une facture électronique en lignes d'import EDI.
+
 EN : Electronic invoice to EDI import rows module
 
 Commentaire:
@@ -11,6 +10,7 @@ created by: Paulo ALVES
 modified at: 2026-12-24
 modified by: Paulo ALVES
 """
+
 from decimal import ROUND_HALF_UP, Decimal
 
 from apps.edi.models import EdiImport
@@ -23,14 +23,14 @@ INVOICE_TYPES = {"380": "380", "393": "380", "381": "381", "396": "381"}
 
 
 def cents(value: Decimal) -> Decimal:
-    """Arrondi au centime, comme le round de Postgresql"""
+    """Arrondi au centime, comme le round de Postgresql."""
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def get_amounts(net_amount: Decimal, gross_amount: Decimal, qty: Decimal, sign: int) -> dict:
-    """Montants, quantité et prix d'une ligne : un montant négatif a une quantité négative"""
+    """Montants, quantité et prix d'une ligne : un montant négatif a une quantité négative."""
     net_amount, gross_amount = cents(net_amount * sign), cents(gross_amount * sign)
-    qty = abs(qty or 1)
+    qty = abs(qty or Decimal(1))
 
     return {
         "qty": -qty if net_amount < 0 else qty,
@@ -43,11 +43,11 @@ def get_amounts(net_amount: Decimal, gross_amount: Decimal, qty: Decimal, sign: 
 
 
 def check_totals(rows: list, amount_without_tax: Decimal, amount_with_tax: Decimal):
-    """
-    Vérifie que les lignes redonnent les totaux de la facture.
+    """Vérifie que les lignes redonnent les totaux de la facture.
+
     Le post-traitement EDI répartit les écarts d'arrondi de TVA, d'un centime par ligne au plus.
     """
-    lines_without_tax = sum(row.net_amount for row in rows)
+    lines_without_tax = sum((row.net_amount for row in rows), Decimal())
 
     if lines_without_tax != amount_without_tax:
         raise ElectronicInvoiceError(
@@ -60,14 +60,13 @@ def check_totals(rows: list, amount_without_tax: Decimal, amount_with_tax: Decim
 
     if delta > sum(1 for row in rows if row.vat_rate):
         raise ElectronicInvoiceError(
-            f"total TTC {amount_with_tax:.2f} différent de la somme des lignes "
-            f"{lines_with_tax:.2f}"
+            f"total TTC {amount_with_tax:.2f} différent de la somme des lignes {lines_with_tax:.2f}"
         )
 
 
 def get_edi_rows(invoice, supplier_ident: str, uuid_identification) -> list:
-    """
-    Lignes à insérer dans la table des imports EDI
+    """Lignes à insérer dans la table des imports EDI.
+
     :param invoice: facture électronique
     :param supplier_ident: identifiant du fournisseur, présent dans la fiche tiers
     :param uuid_identification: identifiant de la trace du reversement

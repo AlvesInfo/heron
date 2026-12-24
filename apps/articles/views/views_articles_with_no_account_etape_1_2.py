@@ -34,6 +34,12 @@ def articles_without_account_list(request):
 
     limit = 100
     articles_without_account_queryset = EdiImport.objects.raw(articles_acuitis_without_accounts)
+
+    if page is None and articles_without_account_queryset:
+        # La création parcourt tous les articles : on ne la lance que s'il manque des comptes
+        set_update_articles_confict_account()
+        articles_without_account_queryset = EdiImport.objects.raw(articles_acuitis_without_accounts)
+
     paginator = Paginator(articles_without_account_queryset, limit)
 
     try:

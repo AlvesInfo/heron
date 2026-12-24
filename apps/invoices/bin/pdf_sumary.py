@@ -20,6 +20,7 @@ from weasyprint.text.fonts import FontConfiguration
 
 from apps.centers_purchasing.models import ChildCenterPurchase
 from apps.core.bin.typing_helpers import required
+from apps.invoices.bin.pdf_url_fetcher import static_url_fetcher
 from apps.invoices.models import SaleInvoice
 
 

@@ -1,10 +1,12 @@
+"""Routes URL de l'application electronic_invoices."""
+
 from django.urls import path
 
 from apps.electronic_invoices.views import (
-    # IMPORTS
-    import_pennylane,
     # FACTURES EN ERREUR
     PennylaneErrorsList,
+    # IMPORTS
+    import_pennylane,
     pennylane_error_invalid,
     # FACTURES EN ATTENTE
     pennylane_pending_list,

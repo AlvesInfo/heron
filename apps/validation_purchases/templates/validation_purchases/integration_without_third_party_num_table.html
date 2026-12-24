@@ -74,16 +74,17 @@
                             </div>
 
                             <div class="six wide field">
-                                <label for="id_third_party_num_{{ forloop.counter0 }}"
-                                       style="text-align: left;"><span style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">Tiers X3</span></label>
-                                <select id="id_third_party_num_{{ forloop.counter0 }}"
-                                        name="third_party_num_{{ forloop.counter0 }}"
-                                        class="ui fluid search dropdown"
-                                        required="">
-                                    {% for value, label in form.third_party_num_choices %}
-                                        <option value="{{ value }}">{{ label }}</option>
-                                    {% endfor %}
-                                </select>
+                                <div class="field remote search">
+                                    <label for="id_third_party_num_{{ forloop.counter0 }}"
+                                           style="text-align: left;"><span style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">Identifiant de l'import</span></label>
+                                    <select id="id_third_party_num_{{ forloop.counter0 }}"
+                                            name="third_party_num_{{ forloop.counter0 }}"
+                                            class="ui fluid search dropdown search-model"
+                                            data-models="suppliers"
+                                            required="">
+                                        <option value="">Saisir au moins 3 caractères</option>
+                                    </select>
+                                </div>
                             </div>
 
                             <div class="one wide field">

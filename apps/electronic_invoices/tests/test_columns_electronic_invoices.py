@@ -1,4 +1,5 @@
 """Tests de la correspondance entre les colonnes et la norme"""
+
 from apps.electronic_invoices.models import ElectronicInvoice, ElectronicInvoiceLine
 from apps.electronic_invoices.parameters import columns_electronic_invoices as mapping
 

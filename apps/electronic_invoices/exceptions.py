@@ -1,6 +1,5 @@
-# pylint: disable=
-"""
-FR : Module des exceptions des factures électroniques
+"""FR : Module des exceptions des factures électroniques.
+
 EN : Electronic invoices exceptions module
 
 Commentaire:
@@ -14,4 +13,4 @@ modified by: Paulo ALVES
 
 
 class ElectronicInvoiceError(Exception):
-    """Fichier qui n'est pas une facture électronique lisible"""
+    """Fichier qui n'est pas une facture électronique lisible."""

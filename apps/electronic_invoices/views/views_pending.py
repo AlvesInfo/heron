@@ -1,6 +1,5 @@
-# pylint: disable=E0401,E1101
-"""
-FR : Module des vues des factures électroniques en attente de reversement EDI
+"""FR : Module des vues des factures électroniques en attente de reversement EDI.
+
 EN : Electronic invoices waiting for EDI export views module
 
 Commentaire:
@@ -11,6 +10,7 @@ created by: Paulo ALVES
 modified at: 2026-12-24
 modified by: Paulo ALVES
 """
+
 import uuid
 
 from django.http import JsonResponse
@@ -30,7 +30,7 @@ PENDING_TEMPLATE = "electronic_invoices/pennylane_pending_list.html"
 
 
 def pennylane_pending_list(request):
-    """Factures Pennylane pas encore reversées, et bouton pour les reverser"""
+    """Factures Pennylane pas encore reversées, et bouton pour les reverser."""
     running = is_export_running()
     reason = "" if running else get_postponed_reason()
     invoices = get_invoices_to_export().defer("xml").order_by("-created_at", "-pennylane_id")
@@ -56,7 +56,7 @@ def pennylane_pending_list(request):
         set_message(request, 50, f"Import impossible pour le moment : {reason}")
 
     # Reversement déjà lancé, d'ici ou après une récupération : on reprend sa jauge
-    progress = (
+    running_progress = (
         SSEProgress.objects.filter(task_type__in=EXPORT_TASKS, status="in_progress")
         .order_by("-started_at")
         .first()
@@ -69,7 +69,7 @@ def pennylane_pending_list(request):
         "invoices": invoices,
         "can_launch": not running and not reason,
         "en_cours": running,
-        "job_id": progress.job_id if progress else "",
+        "job_id": running_progress.job_id if running_progress else "",
     }
 
     return render(request, PENDING_TEMPLATE, context=context)

@@ -1,6 +1,5 @@
-# pylint: disable=E0401,E1101,R0901
-"""
-FR : Module des vues des factures électroniques en erreur
+"""FR : Module des vues des factures électroniques en erreur.
+
 EN : Electronic invoices in error views module
 
 Commentaire:
@@ -11,6 +10,7 @@ created by: Paulo ALVES
 modified at: 2026-12-24
 modified by: Paulo ALVES
 """
+
 from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
@@ -22,7 +22,7 @@ from apps.electronic_invoices.models import ElectronicInvoice
 
 
 class PennylaneErrorsList(ListView):
-    """Factures Pennylane en erreur, qui n'ont pas été invalidées"""
+    """Factures Pennylane en erreur, qui n'ont pas été invalidées."""
 
     queryset = (
         ElectronicInvoice.objects.filter(error=True, invalid=False)
@@ -40,7 +40,7 @@ class PennylaneErrorsList(ListView):
 @require_POST
 @transaction.atomic
 def pennylane_error_invalid(request, pk):
-    """Invalide une facture en erreur : elle n'est plus affichée, ni retentée si illisible"""
+    """Invalide une facture en erreur : elle n'est plus affichée, ni retentée si illisible."""
     updated = ElectronicInvoice.objects.filter(pk=pk, error=True, invalid=False).update(
         invalid=True, modified_at=timezone.now()
     )
@@ -55,7 +55,7 @@ def pennylane_error_invalid(request, pk):
             after=after,
             difference={"avant": {"invalid": False}, "après": {"invalid": True}},
             model_name=ElectronicInvoice._meta.model_name,
-            model=ElectronicInvoice._meta.model,
+            model=str(ElectronicInvoice),
             db_table=ElectronicInvoice._meta.db_table,
         )
 

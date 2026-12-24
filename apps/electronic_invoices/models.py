@@ -1,6 +1,5 @@
-# pylint: disable=E0401,R0903
-"""
-FR : Module des factures électroniques fournisseurs (UBL, CII, Factur-X)
+"""FR : Module des factures électroniques fournisseurs (UBL, CII, Factur-X).
+
 EN : Suppliers electronic invoices module (UBL, CII, Factur-X)
 
 Une colonne par élément de la norme EN 16931, commune aux trois formats. Le libellé de
@@ -15,43 +14,44 @@ created by: Paulo ALVES
 modified at: 2026-12-23
 modified by: Paulo ALVES
 """
+
 from django.db import models
 
 from heron.models import DatesTable
 
 
 def text(verbose_name):
-    """Texte ou code facultatif : la norme ne fixe pas de longueur"""
+    """Texte ou code facultatif : la norme ne fixe pas de longueur."""
     return models.TextField(null=True, verbose_name=verbose_name)
 
 
 def date(verbose_name):
-    """Date facultative"""
+    """Date facultative."""
     return models.DateField(null=True, verbose_name=verbose_name)
 
 
 def amount(verbose_name):
-    """Montant ou taux facultatif"""
+    """Montant ou taux facultatif."""
     return models.DecimalField(
         null=True, max_digits=20, decimal_places=5, verbose_name=verbose_name
     )
 
 
 def quantity(verbose_name):
-    """Quantité ou prix unitaire facultatif : la norme ne limite pas les décimales"""
+    """Quantité ou prix unitaire facultatif : la norme ne limite pas les décimales."""
     return models.DecimalField(
         null=True, max_digits=30, decimal_places=10, verbose_name=verbose_name
     )
 
 
 class ElectronicInvoice(DatesTable):
-    """
-    FR : Entête des factures électroniques fournisseurs
+    """FR : Entête des factures électroniques fournisseurs.
+
     EN : Suppliers electronic invoices header
     """
 
     class Syntax(models.TextChoices):
-        """Format du fichier reçu"""
+        """Format du fichier reçu."""
 
         UBL = "UBL", "UBL"
         CII = "CII", "CII"
@@ -79,9 +79,7 @@ class ElectronicInvoice(DatesTable):
     xml = models.TextField(null=True)
 
     # Facture (les montants sont ceux du fichier : ceux d'un avoir sont donc positifs)
-    invoice_number = models.CharField(
-        null=True, max_length=100, verbose_name="BT-1 n° de facture"
-    )
+    invoice_number = models.CharField(null=True, max_length=100, verbose_name="BT-1 n° de facture")
     invoice_date = models.DateField(null=True, verbose_name="BT-2 date de facture")
     invoice_type = models.CharField(
         null=True, max_length=10, verbose_name="BT-3 type FA:380, AV:381"
@@ -203,10 +201,11 @@ class ElectronicInvoice(DatesTable):
     due_amount = amount("BT-115 net à payer")
 
     def __str__(self):
+        """Texte renvoyé dans la méthode str."""
         return f"{self.seller_name} - {self.invoice_number}"
 
     class Meta:
-        """class Meta du modèle django"""
+        """class Meta du modèle django."""
 
         ordering = ["-invoice_date", "invoice_number"]
         constraints = [
@@ -218,7 +217,7 @@ class ElectronicInvoice(DatesTable):
 
 
 class ElectronicInvoiceSellerIdentifier(models.Model):
-    """FR : Identifiants du vendeur (SIRET, GLN, code interne...)"""
+    """FR : Identifiants du vendeur (SIRET, GLN, code interne...)."""
 
     invoice = models.ForeignKey(
         ElectronicInvoice, on_delete=models.CASCADE, related_name="seller_identifiers"
@@ -228,17 +227,15 @@ class ElectronicInvoiceSellerIdentifier(models.Model):
 
 
 class ElectronicInvoiceNote(models.Model):
-    """FR : Notes, dont les mentions légales (en UBL, le code reste aussi dans le texte)"""
+    """FR : Notes, dont les mentions légales (en UBL, le code reste aussi dans le texte)."""
 
-    invoice = models.ForeignKey(
-        ElectronicInvoice, on_delete=models.CASCADE, related_name="notes"
-    )
+    invoice = models.ForeignKey(ElectronicInvoice, on_delete=models.CASCADE, related_name="notes")
     subject_code = text("BT-21 code sujet")
     content = text("BT-22 note")
 
 
 class ElectronicInvoicePreceding(models.Model):
-    """FR : Factures antérieures, par exemple la facture d'origine d'un avoir"""
+    """FR : Factures antérieures, par exemple la facture d'origine d'un avoir."""
 
     invoice = models.ForeignKey(
         ElectronicInvoice, on_delete=models.CASCADE, related_name="precedings"
@@ -248,7 +245,7 @@ class ElectronicInvoicePreceding(models.Model):
 
 
 class ElectronicInvoicePayment(models.Model):
-    """FR : Moyens de paiement"""
+    """FR : Moyens de paiement."""
 
     invoice = models.ForeignKey(
         ElectronicInvoice, on_delete=models.CASCADE, related_name="payments"
@@ -264,11 +261,9 @@ class ElectronicInvoicePayment(models.Model):
 
 
 class ElectronicInvoiceVat(models.Model):
-    """FR : Ventilation de la TVA"""
+    """FR : Ventilation de la TVA."""
 
-    invoice = models.ForeignKey(
-        ElectronicInvoice, on_delete=models.CASCADE, related_name="vats"
-    )
+    invoice = models.ForeignKey(ElectronicInvoice, on_delete=models.CASCADE, related_name="vats")
     taxable_amount = amount("BT-116 base HT")
     tax_amount = amount("BT-117 montant de TVA")
     category = text("BT-118 catégorie de TVA")
@@ -278,7 +273,7 @@ class ElectronicInvoiceVat(models.Model):
 
 
 class ElectronicInvoiceDocument(models.Model):
-    """FR : Pièces justificatives (le contenu des fichiers joints est dans la colonne xml)"""
+    """FR : Pièces justificatives (le contenu des fichiers joints est dans la colonne xml)."""
 
     invoice = models.ForeignKey(
         ElectronicInvoice, on_delete=models.CASCADE, related_name="documents"
@@ -291,14 +286,12 @@ class ElectronicInvoiceDocument(models.Model):
 
 
 class ElectronicInvoiceLine(models.Model):
-    """
-    FR : Lignes (les profils Factur-X MINIMUM et BASIC WL n'en ont pas)
+    """FR : Lignes (les profils Factur-X MINIMUM et BASIC WL n'en ont pas).
+
     EN : Suppliers electronic invoices lines
     """
 
-    invoice = models.ForeignKey(
-        ElectronicInvoice, on_delete=models.CASCADE, related_name="lines"
-    )
+    invoice = models.ForeignKey(ElectronicInvoice, on_delete=models.CASCADE, related_name="lines")
     line_number = text("BT-126 n° de ligne")
     note = text("BT-127 note")
     invoiced_object = text("BT-128 objet facturé")
@@ -326,13 +319,13 @@ class ElectronicInvoiceLine(models.Model):
     origin_country = text("BT-159 article, pays d'origine")
 
     class Meta:
-        """class Meta du modèle django"""
+        """class Meta du modèle django."""
 
         ordering = ["id"]
 
 
 class ElectronicInvoiceLineClassification(models.Model):
-    """FR : Classifications des articles"""
+    """FR : Classifications des articles."""
 
     line = models.ForeignKey(
         ElectronicInvoiceLine, on_delete=models.CASCADE, related_name="classifications"
@@ -343,7 +336,7 @@ class ElectronicInvoiceLineClassification(models.Model):
 
 
 class ElectronicInvoiceLineAttribute(models.Model):
-    """FR : Attributs des articles (couleur, taille...)"""
+    """FR : Attributs des articles (couleur, taille...)."""
 
     line = models.ForeignKey(
         ElectronicInvoiceLine, on_delete=models.CASCADE, related_name="attributes"
@@ -353,7 +346,7 @@ class ElectronicInvoiceLineAttribute(models.Model):
 
 
 class AllowanceCharge(models.Model):
-    """Table abstraite des remises et des frais"""
+    """Table abstraite des remises et des frais."""
 
     is_charge = models.BooleanField(verbose_name="frais (sinon remise)")
     net_amount = amount("BT-92, 99, 136, 141 montant HT")
@@ -363,13 +356,13 @@ class AllowanceCharge(models.Model):
     reason_code = text("BT-98, 105, 140, 145 code du motif")
 
     class Meta:
-        """class Meta du modèle django"""
+        """class Meta du modèle django."""
 
         abstract = True
 
 
 class ElectronicInvoiceAllowance(AllowanceCharge):
-    """FR : Remises et frais de pied"""
+    """FR : Remises et frais de pied."""
 
     invoice = models.ForeignKey(
         ElectronicInvoice, on_delete=models.CASCADE, related_name="allowances"
@@ -379,7 +372,7 @@ class ElectronicInvoiceAllowance(AllowanceCharge):
 
 
 class ElectronicInvoiceLineAllowance(AllowanceCharge):
-    """FR : Remises et frais de ligne"""
+    """FR : Remises et frais de ligne."""
 
     line = models.ForeignKey(
         ElectronicInvoiceLine, on_delete=models.CASCADE, related_name="allowances"

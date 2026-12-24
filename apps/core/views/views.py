@@ -17,6 +17,7 @@ from apps.core.bin.api_get_models import (
     get_maisons_in_use,
     get_societies,
     get_societies_alls,
+    get_suppliers,
     get_unity,
     get_unity_alls,
 )

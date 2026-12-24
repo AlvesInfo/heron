@@ -1,6 +1,5 @@
-# pylint: disable=E0401,W0703
-"""
-FR : Module d'import des factures électroniques fournisseurs depuis Pennylane
+"""FR : Module d'import des factures électroniques fournisseurs depuis Pennylane.
+
 EN : Import module for suppliers electronic invoices from Pennylane
 
 Commentaire:
@@ -11,6 +10,7 @@ created by: Paulo ALVES
 modified at: 2026-12-24
 modified by: Paulo ALVES
 """
+
 from datetime import timedelta
 
 import requests
@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import escape
 
-from heron.loggers import LOGGER_EDI
+from apps.core.bin.typing_helpers import required
 from apps.data_flux.trace import get_trace
 from apps.electronic_invoices.bin.api_pennylane import get, get_file_url, get_pages, get_session
 from apps.electronic_invoices.bin.make_insertion_electronic_invoices import import_file, save_error
@@ -27,14 +27,15 @@ from apps.electronic_invoices.bin.start_month import START_MONTH, get_start_mont
 from apps.electronic_invoices.exceptions import ElectronicInvoiceError
 from apps.electronic_invoices.models import ElectronicInvoice
 from apps.parameters.models import Parameters
+from heron.loggers import LOGGER_EDI
 
 # Une facture illisible est retentée à chaque lancement pendant cette durée
 RETRY_DAYS = 60
 
 
 def get_last_id() -> int | None:
-    """
-    Id Pennylane à partir duquel relire la liste, None pour tout relire.
+    """Id Pennylane à partir duquel relire la liste, None pour tout relire.
+
     Les id suivent l'ordre de création dans Pennylane.
     """
     limit = timezone.now() - timedelta(days=RETRY_DAYS)
@@ -49,11 +50,11 @@ def get_last_id() -> int | None:
 
 
 def get_error_text(error: Exception) -> str:
-    """Motif lisible de l'erreur, sans l'adresse appelée, qui peut donner accès à la facture"""
+    """Motif lisible de l'erreur, sans l'adresse appelée, qui peut donner accès à la facture."""
     if isinstance(error, ElectronicInvoiceError):
         return str(error)
 
-    if isinstance(error, requests.HTTPError):
+    if isinstance(error, requests.HTTPError) and error.response is not None:
         return f"Pennylane a répondu par une erreur HTTP {error.response.status_code}"
 
     if isinstance(error, requests.RequestException):
@@ -63,8 +64,8 @@ def get_error_text(error: Exception) -> str:
 
 
 def import_pennylane_invoices(user, progress) -> str:
-    """
-    Récupère les factures électroniques de Pennylane qui ne sont pas encore en base
+    """Récupère les factures électroniques de Pennylane qui ne sont pas encore en base.
+
     :param user: utilisateur qui a lancé la récupération
     :param progress: SSEProgress à mettre à jour
     :return: bilan
@@ -103,7 +104,9 @@ def import_pennylane_invoices(user, progress) -> str:
                 failed = 0
 
                 try:
-                    if import_file(item["id"], get(session, get_file_url(item)).content):
+                    url = required(get_file_url(item), "lien du fichier")
+
+                    if import_file(item["id"], get(session, url).content):
                         message = f"{name} : récupérée"
                         created += 1
                     else:

@@ -43,6 +43,7 @@ dependencies = [
     "xlrd==2.0.2",  # pandas engine xlrd
     "python-calamine==0.8.3",  # pandas engine calamine
     "pdfrw==0.4",
+    "pypdf2==3.0.1",  # lecture du fichier électronique joint aux PDF (apps/electronic_invoices)
     "weasyprint==64.0",
     "beautifulsoup4==4.15.0",
     "lxml==6.1.3",
@@ -243,6 +244,7 @@ testpaths = [
     "apps/countries/tests",
     "apps/data_flux/tests",
     "apps/edi/tests",
+    "apps/electronic_invoices/tests",
     "apps/formations/tests",
     "apps/groups/tests",
     "apps/import_files/tests",
@@ -278,6 +280,7 @@ source = [
     "apps/centers_purchasing",
     "apps/articles",
     "apps/edi",
+    "apps/electronic_invoices",
     "apps/formations",
     "apps/groups",
     "apps/import_files",

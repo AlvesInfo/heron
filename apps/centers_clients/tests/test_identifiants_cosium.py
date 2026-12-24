@@ -1,4 +1,5 @@
 """Tests du verrou sur les identifiants Cosium des cct (tiers COSI001)"""
+
 from datetime import date
 from uuid import uuid4
 
@@ -81,7 +82,7 @@ def test_reference_used_elsewhere_is_not_added(shops):
 
 
 @pytest.mark.parametrize(
-    "code, reference, refused",
+    ("code", "reference", "refused"),
     [
         ("AF0600", "574", True),
         ("AF0600", "57", False),

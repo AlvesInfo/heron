@@ -1,6 +1,5 @@
-# pylint: disable=E0401,I1101
-"""
-FR : Lecture d'une facture électronique, quel que soit son format (UBL, CII, Factur-X)
+"""FR : Lecture d'une facture électronique, quel que soit son format (UBL, CII, Factur-X).
+
 EN : Reading of an electronic invoice, whatever its format (UBL, CII, Factur-X)
 
 Commentaire:
@@ -11,9 +10,11 @@ created by: Paulo ALVES
 modified at: 2026-12-23
 modified by: Paulo ALVES
 """
+
 import io
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from django.db import models
 from lxml import etree
@@ -47,18 +48,18 @@ REQUIRED = (
 
 
 def get_embedded_xml(content: bytes) -> bytes:
-    """Renvoie le XML embarqué dans un PDF Factur-X"""
+    """Renvoie le XML embarqué dans un PDF Factur-X."""
 
     def walk(node):
-        """Parcourt l'arbre des pièces jointes : /Names à plat, ou répartis dans des /Kids"""
+        """Parcourt l'arbre des pièces jointes : /Names à plat, ou répartis dans des /Kids."""
         names = node.get("/Names", [])
-        yield from zip(names[::2], names[1::2])
+        yield from zip(names[::2], names[1::2], strict=False)
 
         for kid in node.get("/Kids", []):
             yield from walk(kid.get_object())
 
     try:
-        root = PdfReader(io.BytesIO(content)).trailer["/Root"]
+        root: Any = PdfReader(io.BytesIO(content)).trailer["/Root"]
         files = {
             str(name).lower(): file_spec.get_object()["/EF"]["/F"]
             for name, file_spec in walk(root["/Names"]["/EmbeddedFiles"])
@@ -75,10 +76,10 @@ def get_embedded_xml(content: bytes) -> bytes:
 
 
 def convert(field: models.Field, value: str):
-    """Convertit un texte XML dans le type de la colonne"""
+    """Convertit un texte XML dans le type de la colonne."""
     if isinstance(field, models.DateField):
         # 20261223 en CII, 2026-12-23 en UBL
-        return datetime.strptime(value.replace("-", "")[:8], "%Y%m%d").date()
+        return datetime.strptime(value.replace("-", "")[:8], "%Y%m%d").date()  # noqa: DTZ007 (date sans heure)
 
     if isinstance(field, models.DecimalField):
         return Decimal(value)
@@ -90,8 +91,8 @@ def convert(field: models.Field, value: str):
 
 
 def get_values(element, model, columns: dict, syntax: int) -> dict:
-    """
-    Lit les colonnes d'une table dans un élément XML, None pour les éléments absents
+    """Lit les colonnes d'une table dans un élément XML, None pour les éléments absents.
+
     :param syntax: rang de l'emplacement dans le mapping, 0 pour CII, 1 pour UBL
     """
     values = {}
@@ -108,7 +109,7 @@ def get_values(element, model, columns: dict, syntax: int) -> dict:
 
 
 def get_groups(element, groups: dict, syntax: int) -> dict:
-    """Lit les tables filles d'un élément XML : {modèle: [valeurs, ...]}"""
+    """Lit les tables filles d'un élément XML : {modèle: [valeurs, ...]}."""
     return {
         model: [
             get_values(child, model, columns, syntax)
@@ -119,7 +120,7 @@ def get_groups(element, groups: dict, syntax: int) -> dict:
 
 
 def get_seller_ident(header: dict) -> str:
-    """SIREN du vendeur, à défaut son n° de TVA, à défaut son nom"""
+    """SIREN du vendeur, à défaut son n° de TVA, à défaut son nom."""
     legal_id = "".join((header["seller_legal_id"] or "").split())
     vat_number = "".join((header["seller_vat_number"] or "").split()).upper()
 
@@ -133,8 +134,8 @@ def get_seller_ident(header: dict) -> str:
 
 
 def parse_invoice(content: bytes) -> tuple:
-    """
-    Lit une facture électronique
+    """Lit une facture électronique.
+
     :param content: contenu du fichier, XML ou PDF
     :return: valeurs de l'entête, ses tables filles, [(valeurs de la ligne, ses tables filles)]
     """

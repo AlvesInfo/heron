@@ -3,6 +3,7 @@
 Les modules de l'app sont importés dans les fixtures : pytest lit ce fichier avant que Django
 soit prêt.
 """
+
 from uuid import uuid4
 
 import pytest
@@ -34,9 +35,7 @@ def api(db, monkeypatch, settings, tmp_path):
     settings.BACKUP_PENNYLANE = tmp_path / "backup"
     monkeypatch.setattr(tasks, "export_to_edi_import", lambda _: "")
     fake = FakePennylane()
-    monkeypatch.setattr(
-        requests.Session, "get", lambda _, url, **kwargs: fake.get(url, **kwargs)
-    )
+    monkeypatch.setattr(requests.Session, "get", lambda _, url, **kwargs: fake.get(url, **kwargs))
     return fake
 
 

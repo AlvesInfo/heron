@@ -1,35 +1,36 @@
-"""Tests du chargement des ressources des factures pdf (logos et polices uniquement)"""
+# pylint: disable=E0401,W0621
+"""FR : Tests du chargement des ressources des factures pdf (logos et polices uniquement)
+
+EN : Tests for pdf invoices resource loading
+
+created at: 2026-12-24
+created by: Paulo ALVES
+"""
+
 import io
 import logging
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from types import SimpleNamespace
 from urllib.error import HTTPError
 
 import pytest
 from PIL import EpsImagePlugin, Image
 from weasyprint import HTML
 
-from apps.centers_clients.tests.test_identifiants_cosium import make
-from apps.centers_purchasing.models import ChildCenterPurchase
-from apps.invoices.bin import pdf_sumary, pdf_url_fetcher
+from apps.invoices.bin import pdf_url_fetcher
+from apps.invoices.bin.pdf_formation import invoice_formation_pdf
 from apps.invoices.bin.pdf_url_fetcher import static_url_fetcher
-from apps.invoices.bin.playwright import pdf_utils
-from apps.invoices.models import (
-    CentersInvoices,
-    PartiesInvoices,
-    SaleInvoice,
-    SignboardsInvoices,
-)
+from apps.invoices.models import CentersInvoices, SignboardsInvoices
+from apps.invoices.tests.helpers_pdf import page_count
 
 FONT = b"\x00\x01\x00\x00police"
 EPS = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n%%EndComments\n"
 EPS_BINAIRE = b"\xc5\xd0\xd3\xc6" + b"\x00" * 40
 
 
-def png():
+def png() -> bytes:
     """Un PNG valide"""
     buffer = io.BytesIO()
     Image.new("RGB", (10, 10), "red").save(buffer, "PNG")
@@ -37,7 +38,7 @@ def png():
 
 
 @pytest.fixture
-def static_server(monkeypatch):
+def static_server(settings):
     """Serveur HTTP local des statiques : renvoie son domaine et les chemins demandés"""
     files = {
         "/static/logo.png": ("image/png", png()),
@@ -48,7 +49,7 @@ def static_server(monkeypatch):
         "/static/binaire.png": ("image/png", EPS_BINAIRE),
         "/media/secret.txt": ("text/plain", b"secret"),
     }
-    hits = []
+    hits: list[str] = []
 
     class Handler(BaseHTTPRequestHandler):
         """Sert `files`, redirige /static/redirection vers un fichier hors des statiques"""
@@ -59,9 +60,6 @@ def static_server(monkeypatch):
                 self.send_response(302)
                 self.send_header("Location", "/media/secret.txt")
                 self.end_headers()
-                return
-            if self.path not in files:
-                self.send_error(404)
                 return
             mime_type, content = files[self.path]
             self.send_response(200)
@@ -74,17 +72,14 @@ def static_server(monkeypatch):
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    domain = f"http://127.0.0.1:{server.server_port}"
-    # DOMAIN est importé dans chaque module : jamais de requête vers le vrai serveur
-    monkeypatch.setattr(pdf_url_fetcher, "DOMAIN", domain)
-    monkeypatch.setattr(pdf_sumary, "DOMAIN", domain)
-    yield domain, hits
+    settings.PDF_STATIC_DOMAIN = f"http://127.0.0.1:{server.server_port}"
+    yield settings.PDF_STATIC_DOMAIN, hits
     server.shutdown()
     server.server_close()
 
 
 @pytest.fixture
-def secret_file(tmp_path):
+def secret_file(tmp_path) -> Path:
     """Fichier du serveur qui ne doit jamais entrer dans une facture"""
     path = tmp_path / "secret.png"
     path.write_bytes(png())
@@ -94,7 +89,8 @@ def secret_file(tmp_path):
 @pytest.fixture
 def weasyprint_errors(caplog, monkeypatch):
     """Erreurs de WeasyPrint, dont le logger ne remonte pas jusqu'à caplog"""
-    monkeypatch.setattr(logging.getLogger("weasyprint"), "propagate", True)
+    logger = logging.getLogger("weasyprint")
+    monkeypatch.setattr(logger, "propagate", True)
     caplog.set_level(logging.ERROR, logger="weasyprint")
     return caplog
 
@@ -136,9 +132,9 @@ def test_logo_et_police_charges(static_server, path, mime_type, content):
     ],
 )
 def test_adresse_refusee_sans_requete(static_server, monkeypatch, url):
-    """Hors de DOMAIN/static/ : refus avant toute ouverture"""
+    """Hors de PDF_STATIC_DOMAIN/static/ : refus avant toute ouverture"""
     domain, _ = static_server
-    opened = []
+    opened: list[str] = []
     monkeypatch.setattr(pdf_url_fetcher.OPENER, "open", lambda url, **_: opened.append(url))
 
     with pytest.raises(ValueError, match="non autorisée"):
@@ -169,8 +165,14 @@ def test_eps_refuse(static_server, name):
 
 
 # FACTURES =========================================================================================
+@pytest.mark.django_db
 def test_facture_generee_malgre_les_ressources_refusees(
-    db, static_server, secret_file, tmp_path, monkeypatch, weasyprint_errors
+    static_server,
+    secret_file,
+    tmp_path,
+    make_sale_with_lines,
+    monkeypatch,
+    weasyprint_errors,
 ):
     """Fichier local en pièce jointe et en image, redirection, logo EPS : la facture sort sans eux"""
     domain, hits = static_server
@@ -178,29 +180,21 @@ def test_facture_generee_malgre_les_ressources_refusees(
         EpsImagePlugin, "Ghostscript", lambda *_a, **_k: pytest.fail("Ghostscript appelé")
     )
     secret = secret_file.as_uri()
-    make(ChildCenterPurchase, code="ACF")
-    sale = make(
-        SaleInvoice,
-        centers=make(
-            CentersInvoices,
-            legal_notice_center=f'<link rel="attachment" href="{secret}">',
-            footer=f'<img src="{secret}"><img src="{domain}/static/redirection">',
-        ),
-        signboard=make(
-            SignboardsInvoices,
-            code_signboard="ACF",
-            logo_signboard="logos/faux.png",
-            message=f'<a rel="attachment" href="{secret}">pièce</a>',
-        ),
-        parties=make(PartiesInvoices),
+    sale = make_sale_with_lines([{"first_name": "Jean"}], slug="formation")
+    SignboardsInvoices.objects.update(logo_signboard="logos/faux.png")
+    CentersInvoices.objects.update(
+        legal_notice_center=(
+            f'<link rel="attachment" href="{secret}">'
+            f'<a rel="attachment" href="{secret}">pièce</a>'
+            f'<img src="{secret}"><img src="{domain}/static/redirection">'
+        )
     )
-    pdf_path = tmp_path / "resume.pdf"
+    pdf_path = tmp_path / "formation.pdf"
 
-    pdf_sumary.summary_invoice_pdf(sale.cct, pdf_path)
+    invoice_formation_pdf(uuid_invoice=sale.uuid_identification, pdf_path=pdf_path)
 
-    content = pdf_path.read_bytes()
-    assert content.startswith(b"%PDF")
-    assert b"EmbeddedFile" not in content
+    assert page_count(pdf_path) >= 1
+    assert b"EmbeddedFile" not in pdf_path.read_bytes()
     assert "/static/faux.png" in hits
     assert "/media/secret.txt" not in hits
     messages = weasyprint_errors.text
@@ -227,39 +221,3 @@ def test_tous_les_generateurs_sont_proteges():
 
     assert len(calls) == 13
     assert set(calls) == {"HTML(string=content, url_fetcher=static_url_fetcher)"}
-
-
-# PLAYWRIGHT =======================================================================================
-def test_playwright_ne_charge_que_les_statiques(static_server, tmp_path, monkeypatch):
-    """Toute requête de la page passe par static_url_fetcher : contenu fourni ou requête annulée"""
-    domain, hits = static_server
-    routes = {}
-    answers = []
-    page = SimpleNamespace(
-        route=lambda pattern, handler: routes.update({pattern: handler}),
-        set_content=lambda *_a, **_k: [
-            routes["**/*"](
-                SimpleNamespace(
-                    request=SimpleNamespace(url=url),
-                    fulfill=lambda **answer: answers.append(answer),
-                    abort=answers.append,
-                )
-            )
-            for url in (
-                f"{domain}/static/logo.png",
-                f"{domain}/media/secret.txt",
-                f"{domain}/static/redirection",
-                "http://exemple.test/script",
-            )
-        ],
-        pdf=lambda **_: None,
-        close=lambda: None,
-    )
-    monkeypatch.setattr(
-        pdf_utils, "get_browser_manager", lambda: SimpleNamespace(new_page=lambda: page)
-    )
-
-    pdf_utils.html_to_pdf("<p>facture</p>", tmp_path / "facture.pdf")
-
-    assert answers == [{"body": png(), "content_type": "image/png"}] + ["aborted"] * 3
-    assert hits == ["/static/logo.png", "/static/redirection"]

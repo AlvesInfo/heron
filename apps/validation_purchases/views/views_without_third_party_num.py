@@ -22,6 +22,7 @@ from apps.book.models import Society
 from apps.core.bin.change_traces import trace_change
 from apps.core.functions.functions_http import is_ajax
 from apps.edi.models import EdiImport
+from apps.electronic_invoices.bin.edi_import_rows import FLOW_NAME
 from apps.parameters.bin.core import get_in_progress
 from apps.parameters.models import Category
 from apps.validation_purchases.forms import UpdateThirdpartynumForm
@@ -48,7 +49,6 @@ def purchase_without_suppliers(request):
     context = {
         "titre_table": "Factures Intégrées sans Tiers X3",
         "elements_list": _edi_without_third_party_num(),
-        "form": UpdateThirdpartynumForm(),
         "margin_table": 50,
     }
 
@@ -91,10 +91,12 @@ def _set_third_party_num(request, data_dict: dict, data: dict) -> None:
     center_identifier = _supplier_identifiers(society, data_dict.get("supplier_ident") or "")
     message = ""
     data_dict.pop("supplier")
-    update_kwargs = {
-        "third_party_num": third_party_num,
-        "supplier": society.name,
-    }
+    update_kwargs = {"third_party_num": third_party_num}
+
+    # Pennylane : un tiers divers a plusieurs fournisseurs, chacun son relevé
+    if data_dict.get("flow_name") != FLOW_NAME:
+        update_kwargs["supplier"] = society.name
+
     big_category_object = (
         society.big_category_default or Category.objects.filter(slug_name="marchandises").first()
     )

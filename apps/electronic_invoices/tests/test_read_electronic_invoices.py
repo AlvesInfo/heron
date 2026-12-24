@@ -1,4 +1,5 @@
 """Tests de la lecture des factures UBL, CII et Factur-X"""
+
 from datetime import date
 from decimal import Decimal
 
@@ -14,7 +15,7 @@ from apps.electronic_invoices.models import (
 from apps.electronic_invoices.tests.helpers_pennylane import cii, pdf, ubl
 
 
-@pytest.mark.parametrize("root, invoice_type", [("Invoice", "380"), ("CreditNote", "381")])
+@pytest.mark.parametrize(("root", "invoice_type"), [("Invoice", "380"), ("CreditNote", "381")])
 def test_parse_ubl(root, invoice_type):
     header, groups, lines = parse_invoice(ubl(root=root))
 
@@ -23,17 +24,17 @@ def test_parse_ubl(root, invoice_type):
     assert header["invoice_date"] == date(2026, 9, 15)
     assert header["seller_name"] == "Étui & Cie"
     assert header["creditor_identifier"] == "FR00ZZZ123"
-    assert header["invoice_amount_tax"] == Decimal("20")
+    assert header["invoice_amount_tax"] == Decimal(20)
     assert header["due_date"] is None
     assert "Couleur" in header["xml"]
     assert groups[ElectronicInvoiceNote] == [
         {"subject_code": "AAB", "content": "#AAB#Pas d'escompte"}
     ]
-    assert groups[ElectronicInvoiceVat][0]["rate"] == Decimal("20")
+    assert groups[ElectronicInvoiceVat][0]["rate"] == Decimal(20)
     # La remise de ligne ne doit pas être prise pour une remise de pied
     assert groups[ElectronicInvoiceAllowance] == []
     ((line, line_groups),) = lines
-    assert (line["qty"], line["unit_code"], line["vat_rate"]) == (Decimal("4"), "C62", None)
+    assert (line["qty"], line["unit_code"], line["vat_rate"]) == (Decimal(4), "C62", None)
     assert [len(rows) for rows in line_groups.values()] == [0, 1, 1]
 
 
@@ -57,7 +58,7 @@ def test_parse_facturx_ignores_other_attachments():
 
 
 @pytest.mark.parametrize(
-    "content, message",
+    ("content", "message"),
     [
         (pdf(), "PDF sans facture"),
         (pdf([("annexe.xml", b"<annexe/>")]), "pas un Factur-X"),

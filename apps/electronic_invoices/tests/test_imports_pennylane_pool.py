@@ -1,4 +1,5 @@
 """Tests de l'import des factures électroniques Pennylane"""
+
 from datetime import timedelta
 from unittest import mock
 
@@ -86,7 +87,8 @@ def test_error_on_one_invoice_does_not_stop_the_others(api, launch, settings):
     assert trace.errors is True
     assert "format inconnu" in trace.comment
     # Le n° vient du fournisseur et s'affiche en HTML
-    assert "<b>" not in trace.comment and "<b>" not in str(progress.metadata)
+    assert "<b>" not in trace.comment
+    assert "<b>" not in str(progress.metadata)
 
     # Corrigée, elle est reprise au lancement suivant
     api.files[FILES_HOST + "1"] = ubl("F-2")
@@ -142,9 +144,12 @@ def test_404_on_a_file_is_traced_without_its_url(api, launch):
     error_text = ElectronicInvoice.objects.get(error=True).error_text
     trace = Trace.objects.get(flow_name="Pennylane")
     lines = trace.comment.split("<br>")
-    assert "HTTP 404" in error_text and FILES_HOST not in trace.comment
-    assert trace.errors and lines[1].endswith(f"(Pennylane 1) : {error_text}")
-    assert len(lines) == 2 and lines[0].startswith("1 facture(s) récupérée(s)")
+    assert "HTTP 404" in error_text
+    assert FILES_HOST not in trace.comment
+    assert trace.errors
+    assert lines[1].endswith(f"(Pennylane 1) : {error_text}")
+    assert len(lines) == 2
+    assert lines[0].startswith("1 facture(s) récupérée(s)")
 
 
 def test_404_on_the_list_is_traced(api, launch):
@@ -226,4 +231,5 @@ def test_invoices_received_before_an_interruption_are_traced(api, launch):
     assert launch().status == "failed"
 
     comment = Trace.objects.get(flow_name="Pennylane").comment
-    assert "Récupération interrompue" in comment and "1 facture(s) récupérée(s)" in comment
+    assert "Récupération interrompue" in comment
+    assert "1 facture(s) récupérée(s)" in comment

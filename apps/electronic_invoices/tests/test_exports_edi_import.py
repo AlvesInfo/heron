@@ -1,4 +1,5 @@
 """Tests du reversement des factures électroniques dans les imports EDI"""
+
 from datetime import date
 from decimal import Decimal
 from uuid import uuid4
@@ -20,8 +21,7 @@ from apps.electronic_invoices.models import (
     ElectronicInvoiceAllowance,
     ElectronicInvoiceLine,
 )
-from apps.electronic_invoices.tests.helpers_pennylane import cii
-from apps.electronic_invoices.tests.helpers_pennylane import ubl as ubl_without_vat
+from apps.electronic_invoices.tests.helpers_pennylane import cii, ubl as ubl_without_vat
 from apps.parameters.bin.core import have_action_in_progress
 from apps.parameters.models import ActionInProgress, IconOriginChoice, UnitChoices
 
@@ -35,9 +35,7 @@ def edi(api, monkeypatch):
         third_party_num="ETUI001", name="Étui", centers_suppliers_indentifier="999|123456789|"
     )
     calls = []
-    monkeypatch.setattr(
-        exports_edi_import, "post_general", lambda uuid, _: calls.append(str(uuid))
-    )
+    monkeypatch.setattr(exports_edi_import, "post_general", lambda uuid, _: calls.append(str(uuid)))
     monkeypatch.setattr(
         exports_edi_import, "post_processing_all", lambda: calls.append("post_processing_all")
     )
@@ -98,8 +96,8 @@ def test_rows_skip_subtotals_and_add_footer_amounts(db):
     invoice = make_invoice(
         [("100", "20", "S", "4"), ("100", None, None, "1")],
         [("10", "20", False), ("5", "20", True)],
-        invoice_amount_without_tax=Decimal("95"),
-        invoice_amount_with_tax=Decimal("114"),
+        invoice_amount_without_tax=Decimal(95),
+        invoice_amount_with_tax=Decimal(114),
     )
 
     rows = get_edi_rows(invoice, "123456789", None)
@@ -112,7 +110,7 @@ def test_rows_skip_subtotals_and_add_footer_amounts(db):
     assert [r.reference_article for r in rows] == ["Monture", "REMISE", "FRAIS"]
 
 
-@pytest.mark.parametrize("invoice_type, sign", [("381", 1), ("381", -1), ("380", -1)])
+@pytest.mark.parametrize(("invoice_type", "sign"), [("381", 1), ("381", -1), ("380", -1)])
 def test_credit_note_is_always_negative(db, invoice_type, sign):
     invoice = make_invoice(
         [(100 * sign, "20", "S", "4")],
@@ -128,9 +126,9 @@ def test_credit_note_is_always_negative(db, invoice_type, sign):
 
 
 @pytest.mark.parametrize(
-    "values, message",
+    ("values", "message"),
     [
-        ({"invoice_amount_without_tax": Decimal("99")}, "total HT"),
+        ({"invoice_amount_without_tax": Decimal(99)}, "total HT"),
         ({"invoice_amount_with_tax": Decimal("120.02")}, "total TTC"),
         ({"invoice_type": "751"}, "type de facture"),
         ({"invoice_number": "F" * 36}, "35 caractères"),
@@ -140,8 +138,8 @@ def test_wrong_invoice_is_refused(db, values, message):
     invoice = make_invoice(
         [("100", "20", "S", "4")],
         **{
-            "invoice_amount_without_tax": Decimal("100"),
-            "invoice_amount_with_tax": Decimal("120"),
+            "invoice_amount_without_tax": Decimal(100),
+            "invoice_amount_with_tax": Decimal(120),
             **values,
         },
     )
@@ -173,7 +171,8 @@ def test_export_follows_the_import(api, launch, edi):
     # Facture sans ligne : visible dans l'écran des erreurs et dans la trace
     refused = ElectronicInvoice.objects.get(pennylane_id=3)
     assert (refused.export, refused.error) == (False, True)
-    assert "sans ligne" in refused.error_text and "sans ligne" in trace.comment
+    assert "sans ligne" in refused.error_text
+    assert "sans ligne" in trace.comment
 
     # Les factures déjà reversées ne le sont pas deux fois
     launch()
@@ -185,8 +184,8 @@ def test_invoice_in_error_or_invalid_is_not_exported(api, launch, edi, flag):
     make_invoice(
         [("100", "20", "S", "4")],
         seller_legal_id="123456789",
-        invoice_amount_without_tax=Decimal("100"),
-        invoice_amount_with_tax=Decimal("120"),
+        invoice_amount_without_tax=Decimal(100),
+        invoice_amount_with_tax=Decimal(120),
         **{flag: True},
     )
 

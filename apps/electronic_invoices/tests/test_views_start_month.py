@@ -1,4 +1,5 @@
 """Tests de l'écran du mois de démarrage de la reprise Pennylane"""
+
 from datetime import date
 
 from django.urls import reverse

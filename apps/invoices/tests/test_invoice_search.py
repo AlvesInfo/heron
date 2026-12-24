@@ -1,4 +1,5 @@
 """Tests de la recherche de factures à réaffecter"""
+
 from datetime import date
 
 import pytest
@@ -12,9 +13,7 @@ from apps.centers_clients.tests.test_identifiants_cosium import make
 from apps.invoices.models import InvoiceCommonDetails
 
 
-@pytest.mark.parametrize(
-    ("rows", "title"), [(1, "(1 Facture trouvé)"), (3, "(3 Facture trouvés)")]
-)
+@pytest.mark.parametrize(("rows", "title"), [(1, "(1 Facture trouvé)"), (3, "(3 Facture trouvés)")])
 def test_invoices_are_counted_once(client, db, rows, title):
     client.force_login(
         get_user_model().objects.create(

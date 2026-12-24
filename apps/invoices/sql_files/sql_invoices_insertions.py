@@ -501,7 +501,10 @@ SQL_PURCHASE_FOR_EXPORT_X3 = sql.SQL(
             "isi"."third_party_num" as "tiers_payeur",
             "isi"."invoice_date" as "date_depart_echeance",
             "cpc"."code_plan_sage",
-            coalesce("bsi"."vat_sheme_supplier", '') as "regime_tva_tiers",
+            case
+                when "pny"."invoice_number" is not null then 'FRA'
+                else coalesce("bsi"."vat_sheme_supplier", '')
+            end as "regime_tva_tiers",
             case
                 when "cpt"."invoice_type" = '380'
                 then 'Facture'
@@ -512,6 +515,15 @@ SQL_PURCHASE_FOR_EXPORT_X3 = sql.SQL(
         on "isi"."code_center" = "cpc"."code"
         join "book_society" "bsi"
           on "isi"."third_party_num" = "bsi"."third_party_num"
+        -- Lues dans les imports : les détails des factures ne sont pas encore insérés
+        left join (
+            select distinct "third_party_num", "invoice_number", "invoice_year"
+            from "edi_ediimport"
+            where "flow_name" = 'Pennylane'
+        ) "pny"
+        on "pny"."third_party_num" = "isi"."third_party_num"
+        and "pny"."invoice_number" = "isi"."invoice_number"
+        and "pny"."invoice_year" = "isi"."invoice_year"
         left join "centers_purchasing_typefacture" "cpt"
         on "cpt"."purchase_type_facture" = "isi"."invoice_type"
         and "cpt"."child_center" = "isi"."code_center"

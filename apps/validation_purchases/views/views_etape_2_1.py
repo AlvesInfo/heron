@@ -3,8 +3,7 @@
 import pendulum
 from django.contrib.messages.views import SuccessMessageMixin
 from django.db import connection, transaction
-from django.db.models import CharField, Q, Value
-from django.db.models.functions import Cast, Coalesce
+from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -52,6 +51,14 @@ def integration_purchases(request):
     :param request: Request Django
     :return: view.
     """
+    # En premier : les mises à jour qui suivent attendraient la fin de l'import
+    if get_in_progress():
+        context = {
+            "en_cours": True,
+            "titre_table": "DES INTEGRATIONS SONT EN COURS, PATIENTEZ...",
+        }
+        return render(request, "validation_purchases/integration_purchases.html", context=context)
+
     if EdiImport.objects.filter(Q(third_party_num="") | Q(third_party_num__isnull=True)).exists():
         return redirect(reverse("validation_purchases:purchase_without_suppliers"))
 

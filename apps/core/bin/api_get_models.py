@@ -132,6 +132,21 @@ def get_societies(str_query: str) -> QuerySet:
     return queryset.filter(str_search__icontains=str_query)[:50]
 
 
+def get_suppliers(str_query: str) -> QuerySet:
+    """Recherche par API des tiers fournisseurs.
+
+    :param str_query: Texte à rechercher pour l'api dropdown
+    :return: queryset of dict.
+    """
+    queryset = (
+        get_societies_alls()
+        .filter(is_supplier=True, str_search__icontains=str_query)
+        .exclude(third_party_num__regex=r"^\d")
+    )
+
+    return queryset.order_by("third_party_num")[:50]
+
+
 def get_maisons_alls() -> QuerySet:
     """Recherche par API des CCT / Maisons.
 

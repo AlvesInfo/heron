@@ -1,4 +1,5 @@
 """Tests de l'écran des factures intégrées sans tiers X3"""
+
 from datetime import date
 from uuid import uuid4
 
@@ -56,7 +57,7 @@ def test_search_returns_only_suppliers(logged):
 
 
 @pytest.mark.parametrize(
-    "flow_name, expected", [("Pennylane", {"OVH", "PLG"}), ("Edi", {"Chronopost"})]
+    ("flow_name", "expected"), [("Pennylane", {"OVH", "PLG"}), ("Edi", {"Chronopost"})]
 )
 def test_pennylane_supplier_keeps_its_name(logged, flow_name, expected):
     """Tiers divers : chaque fournisseur Pennylane garde son groupe, donc son relevé"""

@@ -6,8 +6,8 @@ EN : Tests for Cosium cct identifiers update
 
 Commentaire:
 
-La fonction retire d'abord la référence passée de tous les identifiants du tiers COSI001,
-puis ajoute à chaque cct de COSI001 la référence Cosium de sa maison si elle n'y figure pas.
+La fonction ajoute à chaque cct de COSI001 la référence Cosium de sa maison, si elle ne figure
+ni dans ses identifiants ni dans ceux d'un autre cct du tiers.
 
 created at: 2026-10-10
 created by: Paulo ALVES
@@ -50,15 +50,15 @@ def _identifiers(rows):
 
 
 def test_update_supplier_cct_reference_cosium(cosium_rows):
-    """Retrait de REF1 chez COSI001 puis ajout des références manquantes, autre tiers intact"""
-    update_supplier_cct_reference_cosium("REF1")
+    """Ajout des références manquantes, sauf REF1 déjà utilisée par un autre cct du tiers COSI001"""
+    update_supplier_cct_reference_cosium()
 
     assert _identifiers(cosium_rows) == {
-        "ref1_vide": "REF1|",
+        "ref1_vide": None,
         "ref2_pipe": "OLD|REF2|",
-        "sans_ref": "X|Y|",
+        "sans_ref": "X|REF1|Y|",
         "ref4_sans_pipe": "ABC|REF4|",
-        "ref5_imbrique": "ZZ|REF5|",
+        "ref5_imbrique": "ZREF1Z|REF5|",
         "deja_present": "REF6|",
         "autre_tiers": "REF1|",
     }
@@ -66,10 +66,10 @@ def test_update_supplier_cct_reference_cosium(cosium_rows):
 
 def test_update_est_idempotent(cosium_rows):
     """Un second passage ne modifie plus rien"""
-    update_supplier_cct_reference_cosium("REF1")
+    update_supplier_cct_reference_cosium()
     first = _identifiers(cosium_rows)
 
-    update_supplier_cct_reference_cosium("REF1")
+    update_supplier_cct_reference_cosium()
 
     assert _identifiers(cosium_rows) == first
 
@@ -78,6 +78,6 @@ def test_update_sans_lignes_cosium(make_supplier_cct, make_society):
     """Sans identifiant COSI001, rien ne change pour les autres tiers"""
     row = make_supplier_cct(make_society("AUTRE001", is_client=False), None, "REF1|")
 
-    update_supplier_cct_reference_cosium("REF1")
+    update_supplier_cct_reference_cosium()
 
     assert SupplierCct.objects.get(pk=row.pk).cct_identifier == "REF1|"

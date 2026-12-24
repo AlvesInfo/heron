@@ -15,23 +15,10 @@ from django.db import connection, transaction
 
 
 @transaction.atomic
-def update_supplier_cct_reference_cosium(reference_cosium):
-    """Fonction d'update des cct depuis book_supplier_cct,.
+def update_supplier_cct_reference_cosium():
+    """Ajoute aux identifiants du tiers COSI001 les références Cosium des clients Maisons,.
 
-    au changement de reference Cosium dans les clients Maisons
-    :param reference_cosium: reference Cosium
-    :return: view.
-    """
-    sql_delete_reference_cosium = """
-    update "book_suppliercct" "bs"
-    set "cct_identifier" = case
-                                when "bs"."cct_identifier" ilike %(reference_cosium_ilike_pipe)s
-                                then REPLACE("bs"."cct_identifier", %(reference_cosium_pipe)s, '')
-                                when "bs"."cct_identifier" ilike %(reference_cosium_ilike)s
-                                then REPLACE("bs"."cct_identifier", %(reference_cosium)s, '')
-                                else "bs"."cct_identifier"
-                           end
-    where "bs"."third_party_num" = 'COSI001'
+    sauf celles déjà utilisées par un autre cct.
     """
     sql_reference_cosium = """
     update "book_suppliercct" "bs"
@@ -79,13 +66,4 @@ def update_supplier_cct_reference_cosium(reference_cosium):
     and "cosi"."cct_uuid_identification" = "bs"."cct_uuid_identification"
     """
     with connection.cursor() as cursor:
-        cursor.execute(
-            sql_delete_reference_cosium,
-            {
-                "reference_cosium_ilike_pipe": f"%{reference_cosium}|%",
-                "reference_cosium_pipe": f"{reference_cosium}|",
-                "reference_cosium_ilike": f"%{reference_cosium}%",
-                "reference_cosium": reference_cosium,
-            },
-        )
         cursor.execute(sql_reference_cosium)

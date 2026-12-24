@@ -1,4 +1,5 @@
 """Tests de l'écran des factures Pennylane en attente de reversement EDI"""
+
 from unittest import mock
 from uuid import uuid4
 
@@ -35,7 +36,8 @@ def test_list_only_shows_pending_invoices(client, screen):
 
     page = client.get(reverse(URL)).content.decode()
 
-    assert "EN-ATTENTE" in page and 'id="pending_form"' in page
+    assert "EN-ATTENTE" in page
+    assert 'id="pending_form"' in page
     assert not any(number in page for number in ("ERREUR-1", "INVALIDE-1", "FAITE-1"))
 
 
@@ -60,7 +62,8 @@ def test_other_modules_block_the_launch(client, screen, busy):
 
     page = client.get(reverse(URL)).content.decode()
 
-    assert "une facturation est en cours" in page and 'id="pending_form"' not in page
+    assert "une facturation est en cours" in page
+    assert 'id="pending_form"' not in page
     assert client.post(reverse(URL)).json() == {"success": False}
     screen.assert_not_called()
 
@@ -86,12 +89,13 @@ def test_running_export_shows_its_progress(client, user, screen, monkeypatch):
 
     page = client.get(reverse(URL)).content.decode()
 
-    assert 'showProgress("job\\u002D1")' in page and 'id="pending_form"' not in page
+    assert 'showProgress("job\\u002D1")' in page
+    assert 'id="pending_form"' not in page
     assert client.post(reverse(URL)).json() == {"success": False}
 
 
 @pytest.mark.parametrize(
-    "result, status, text",
+    ("result", "status", "text"),
     [
         ("2 facture(s) reversée(s)", "completed", "2 facture(s) reversée(s)"),
         ("", "completed", "Aucune facture en attente"),

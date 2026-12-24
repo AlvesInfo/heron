@@ -1,7 +1,10 @@
 """Forms des rfa ClientExclusion."""
 
+from typing import cast
+
 from django import forms
 
+from apps.core.bin.typing_helpers import required
 from apps.parameters.forms.forms_django.const_forms import SELECT_FLUIDE_DICT
 from apps.rfa.models import ClientSupplierExclusion
 
@@ -10,6 +13,12 @@ class ClientSupplierExclusionForm(forms.ModelForm):
     """Form pour les exclusions des clients."""
 
     use_required_attribute = False
+
+    def __init__(self, *args, **kwargs):
+        """Charge le cct avec le client : une seule requête pour toute la liste."""
+        super().__init__(*args, **kwargs)
+        field = cast(forms.ModelChoiceField, self.fields["maison"])
+        field.queryset = required(field.queryset, "liste des clients").select_related("cct")
 
     class Meta:
         """class Meta."""

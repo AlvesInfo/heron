@@ -1,4 +1,5 @@
 """Tests de l'écran 1.2 - Articles sans comptes"""
+
 from datetime import date
 from uuid import uuid4
 
@@ -43,16 +44,10 @@ def axe_pro(logged):
 
 def add_imported_article(reference, category, axe_pro):
     """Article complet, présent sur une ligne d'achat de l'import"""
-    axes = {
-        f"axe_{axe}_id": axe_pro for axe in ("bu", "prj", "pro", "pys", "rfa")
-    }
+    axes = {f"axe_{axe}_id": axe_pro for axe in ("bu", "prj", "pro", "pys", "rfa")}
     # bulk_create : Article.save() cherche les axes par défaut
     Article.objects.bulk_create(
-        [
-            Article(
-                third_party_num_id="ETUI001", reference=reference, big_category=category, **axes
-            )
-        ]
+        [Article(third_party_num_id="ETUI001", reference=reference, big_category=category, **axes)]
     )
     EdiImport.objects.create(
         uuid_identification=uuid4(),

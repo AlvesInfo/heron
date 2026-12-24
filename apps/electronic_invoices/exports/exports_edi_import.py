@@ -1,6 +1,5 @@
-# pylint: disable=E0401,W0718
-"""
-FR : Module de reversement des factures électroniques dans les imports EDI
+"""FR : Module de reversement des factures électroniques dans les imports EDI.
+
 EN : Electronic invoices to EDI imports module
 
 Commentaire:
@@ -11,6 +10,7 @@ created by: Paulo ALVES
 modified at: 2026-12-24
 modified by: Paulo ALVES
 """
+
 from datetime import timedelta
 
 from django.db import connection, transaction
@@ -18,7 +18,6 @@ from django.utils import timezone
 from django.utils.html import escape
 from django_celery_results.models import TaskResult
 
-from heron.loggers import LOGGER_EDI
 from apps.book.models import Society
 from apps.data_flux.trace import get_trace
 from apps.edi.bin.duplicates_check import check_invoice_exists
@@ -30,6 +29,7 @@ from apps.electronic_invoices.exceptions import ElectronicInvoiceError
 from apps.electronic_invoices.models import ElectronicInvoice
 from apps.parameters.bin.core import get_action, have_send_email_without_finalize
 from apps.parameters.models import ActionInProgress
+from heron.loggers import LOGGER_EDI
 
 EDI_ACTION = "import_edi_invoices"
 EXPORT_ACTION = "pennylane_to_edi"
@@ -39,20 +39,20 @@ RETRY_TEXT = "Les factures restent en attente et peuvent être relancées"
 
 
 def get_suppliers() -> dict:
-    """Tiers X3 par identifiant centrale"""
+    """Tiers X3 par identifiant centrale."""
     return {
         identifier: third_party_num
         for third_party_num, identifiers in Society.objects.exclude(
             centers_suppliers_indentifier=None
         ).values_list("third_party_num", "centers_suppliers_indentifier")
-        for identifier in identifiers.split("|")
+        for identifier in (identifiers or "").split("|")
         if identifier
     }
 
 
 def get_supplier_ident(invoice, suppliers: dict) -> str:
-    """
-    N° de TVA, SIREN ou SIRET du vendeur, celui qui est dans une fiche tiers.
+    """N° de TVA, SIREN ou SIRET du vendeur, celui qui est dans une fiche tiers.
+
     Tiers inconnu : le premier, qui sera ajouté à la fiche choisie dans l'écran des factures
     sans tiers X3, comme pour les imports EDI.
     """
@@ -74,11 +74,12 @@ def get_supplier_ident(invoice, suppliers: dict) -> str:
 
 
 def get_statements() -> tuple[dict, dict]:
-    """
-    Regroupements par fournisseur et par mois de l'écran 2.1, pour les factures déjà reversées
+    """Regroupements par fournisseur et par mois de l'écran 2.1, pour les factures déjà reversées.
+
     :return: nom du fournisseur par identifiant, relevé saisi par (tiers, nom, mois)
     """
-    names, controls = {}, {}
+    names: dict = {}
+    controls: dict = {}
 
     for supplier_ident, supplier, third_party_num, month, control in (
         EdiImport.objects.filter(flow_name=FLOW_NAME)
@@ -97,15 +98,15 @@ def get_statements() -> tuple[dict, dict]:
 
 
 def get_invoices_to_export():
-    """Factures à reverser : ni déjà reversées, ni en erreur, ni invalidées"""
+    """Factures à reverser : ni déjà reversées, ni en erreur, ni invalidées."""
     return ElectronicInvoice.objects.filter(
         export=False, error=False, invalid=False, xml__isnull=False
     )
 
 
-def insert_invoices(trace) -> int:
-    """
-    Insère les factures à reverser, et note le motif sur celles qui ne peuvent pas l'être.
+def insert_invoices(trace) -> int:  # noqa: C901, PLR0915 (même découpage que sur main)
+    """Insère les factures à reverser, et note le motif sur celles qui ne peuvent pas l'être.
+
     Celles-ci passent en erreur et ne sont plus reversées.
     :return: nombre de factures reversées
     """
@@ -129,8 +130,13 @@ def insert_invoices(trace) -> int:
             rows = get_edi_rows(invoice, supplier_ident, trace.uuid_identification)
 
             # Le contrôle des imports EDI garderait la dernière arrivée et supprimerait l'autre
-            if third_party_num and (key in done or check_invoice_exists(*key)):
-                raise ElectronicInvoiceError(
+            if third_party_num and (
+                key in done
+                or check_invoice_exists(
+                    third_party_num, invoice.invoice_number, invoice.invoice_year
+                )
+            ):
+                raise ElectronicInvoiceError(  # noqa: TRY301 (motif noté sur la facture)
                     f"déjà présente dans Heron pour le tiers {third_party_num}"
                 )
 
@@ -143,7 +149,7 @@ def insert_invoices(trace) -> int:
                     invoice_year=invoice.invoice_year,
                 ).exists()
             ):
-                raise ElectronicInvoiceError(
+                raise ElectronicInvoiceError(  # noqa: TRY301 (motif noté sur la facture)
                     f"déjà présente dans les imports EDI pour le fournisseur {supplier_ident}"
                 )
 
@@ -210,7 +216,7 @@ def insert_invoices(trace) -> int:
 
 
 def get_postponed_reason() -> str:
-    """Motif qui empêche de toucher aux imports EDI pour le moment, vide s'il n'y en a pas"""
+    """Motif qui empêche de toucher aux imports EDI pour le moment, vide s'il n'y en a pas."""
     if have_send_email_without_finalize():
         return "la facturation est envoyée par mail mais non finalisée"
 
@@ -229,8 +235,8 @@ def get_postponed_reason() -> str:
 
 
 def is_export_running() -> bool:
-    """
-    Indique si un reversement est en cours : sa ligne est alors verrouillée en base.
+    """Indique si un reversement est en cours : sa ligne est alors verrouillée en base.
+
     Un arrêt brutal libère la ligne mais laisse in_progress à True, il est remis à False ici.
     """
     get_action(action=EXPORT_ACTION)
@@ -249,8 +255,8 @@ def is_export_running() -> bool:
 
 
 def export_to_edi_import(user) -> str:
-    """
-    Reverse les factures dans les imports EDI, puis lance les post-traitements EDI.
+    """Reverse les factures dans les imports EDI, puis lance les post-traitements EDI.
+
     Tout est annulé en cas d'erreur ou d'arrêt : les factures sont reprises au lancement suivant.
     :return: bilan, vide s'il n'y a rien à faire
     :raises ElectronicInvoiceError: reversement reporté ou interrompu
@@ -299,9 +305,7 @@ def export_to_edi_import(user) -> str:
                     post_general(trace.uuid_identification, cursor)
 
                 # Null comme pour les imports EDI : aucun article n'est créé sans tiers
-                EdiImport.objects.filter(**params, third_party_num="").update(
-                    third_party_num=None
-                )
+                EdiImport.objects.filter(**params, third_party_num="").update(third_party_num=None)
 
                 post_processing_all()
                 set_exclusions()

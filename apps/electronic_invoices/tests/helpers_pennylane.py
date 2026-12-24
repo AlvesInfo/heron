@@ -1,4 +1,5 @@
 """Factures d'essai et API Pennylane simulée"""
+
 import io
 import json
 
@@ -21,7 +22,7 @@ def ubl(number="F-1", root="Invoice", siren="123456789", extra=""):
 
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <{root} xmlns="urn:oasis:names:specification:ubl:schema:xsd:{root}-2"
- xmlns:cac="{NAMESPACES['cac']}" xmlns:cbc="{NAMESPACES['cbc']}">
+ xmlns:cac="{NAMESPACES["cac"]}" xmlns:cbc="{NAMESPACES["cbc"]}">
 <cbc:ID>{number}</cbc:ID><cbc:IssueDate>2026-09-15</cbc:IssueDate>
 <cbc:{code}TypeCode>{type_code}</cbc:{code}TypeCode>
 <cbc:Note>#AAB#Pas d'escompte</cbc:Note>
@@ -51,8 +52,8 @@ def ubl(number="F-1", root="Invoice", siren="123456789", extra=""):
 
 def cii(number="C-1"):
     """Facture CII sans aucun élément facultatif, ni ligne (profil MINIMUM)"""
-    return f"""<rsm:CrossIndustryInvoice xmlns:rsm="{NAMESPACES['rsm']}"
- xmlns:ram="{NAMESPACES['ram']}" xmlns:udt="{NAMESPACES['udt']}">
+    return f"""<rsm:CrossIndustryInvoice xmlns:rsm="{NAMESPACES["rsm"]}"
+ xmlns:ram="{NAMESPACES["ram"]}" xmlns:udt="{NAMESPACES["udt"]}">
 <rsm:ExchangedDocument><ram:ID>{number}</ram:ID><ram:TypeCode>380</ram:TypeCode>
 <ram:IssueDateTime><udt:DateTimeString format="102">20260915</udt:DateTimeString>
 </ram:IssueDateTime></rsm:ExchangedDocument>

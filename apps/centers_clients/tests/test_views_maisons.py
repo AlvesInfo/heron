@@ -247,7 +247,9 @@ def test_creation_post_avec_reference_cosium(logged_client, maison_post_data, mo
     received = []
 
     with patched_attrs(
-        monkeypatch, maisons_views, update_supplier_cct_reference_cosium=received.append
+        monkeypatch,
+        maisons_views,
+        update_supplier_cct_reference_cosium=lambda: received.append("appel"),
     ):
         response = logged_client.post(
             reverse("centers_clients:maisons_create", kwargs={"initials": "*"}),
@@ -255,7 +257,7 @@ def test_creation_post_avec_reference_cosium(logged_client, maison_post_data, mo
         )
 
     assert response.status_code == 302
-    assert received == ["COS-1"]
+    assert received == ["appel"]
     assert Maison.objects.get().reference_cosium == "COS-1"
 
 
@@ -371,14 +373,16 @@ def test_modification_post_reference_cosium(
     received = []
 
     with patched_attrs(
-        monkeypatch, maisons_views, update_supplier_cct_reference_cosium=received.append
+        monkeypatch,
+        maisons_views,
+        update_supplier_cct_reference_cosium=lambda: received.append("appel"),
     ):
         logged_client.post(
             reverse("centers_clients:maisons_update", kwargs={"pk": maison.pk}),
             data={**maison_post_data, "reference_cosium": "COS-9"},
         )
 
-    assert received == ["COS-9"]
+    assert received == ["appel"]
 
 
 def test_modification_post_sans_centrale_acf(

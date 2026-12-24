@@ -22,6 +22,7 @@ from weasyprint import HTML
 from weasyprint.text.fonts import FontConfiguration
 
 from apps.core.bin.typing_helpers import required
+from apps.invoices.bin.pdf_url_fetcher import static_url_fetcher
 from apps.invoices.models import SaleInvoice
 from apps.invoices.sql_files.sql_rfa import SQL_HEADER, SQL_RESUME_HEADER
 

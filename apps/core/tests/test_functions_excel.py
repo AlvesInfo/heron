@@ -1,9 +1,9 @@
 """Tests de l'écriture des fichiers Excel"""
+
 import io
 
 from openpyxl import load_workbook
 
-from apps.core.excel_outputs.excel_writer import rows_writer
 from apps.core.functions.functions_excel import GenericExcel
 
 
@@ -16,7 +16,8 @@ def test_one_format_per_style():
     # Mêmes valeurs dans un autre ordre : "border" écrase alors "left"
     odd = [{"left": 2, "border": 1}, {**amount, "bg_color": "#E0E0E0"}]
 
-    rows_writer(excel, 1, 0, 0, [("a", 1.5)] * 100, [text, amount], odd)
+    for row in range(100):
+        excel.write_rows(1, row, 0, ("a", 1.5), odd if row % 2 else [text, amount])
     excel.write_row(1, 100, 0, "b", dict(text))
 
     assert len(excel.workbook.formats) - before == 4

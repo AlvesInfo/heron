@@ -1,4 +1,5 @@
 """Tests de l'écran 2.1 - Contrôle des intégrations"""
+
 from datetime import date
 from uuid import uuid4
 
@@ -55,9 +56,9 @@ def test_totals_by_supplier_and_month(logged):
     add_line("F-4", delete=True)
     add_line("F-5", valid=False)
 
-    september, october = logged.get(
-        reverse("validation_purchases:integration_purchases")
-    ).context["integration_purchases"]
+    september, october = logged.get(reverse("validation_purchases:integration_purchases")).context[
+        "integration_purchases"
+    ]
 
     assert (september["qty_invoices"], september["invoice_amount_without_tax"]) == (2, 200)
     assert (september["delta_ht"], september["comment"]) == (-50, "Reçu")
@@ -68,7 +69,8 @@ def test_totals_by_supplier_and_month(logged):
     )
     # L'export Excel lit la même requête
     export = logged.get(reverse("validation_purchases:integration_purchases_export"))
-    assert export["Content-Type"].startswith("application/vnd") and export.content
+    assert export["Content-Type"].startswith("application/vnd")
+    assert export.content
     # Somme des lignes différente du total de la facture, aucun relevé, origine inconnue
     assert (october["qty_invoices"], october["error"]) == (1, True)
     assert (october["have_control"], october["origin"]) == (0, 0)
@@ -83,9 +85,7 @@ def test_nothing_is_updated_during_an_import(logged, monkeypatch):
     )
     add_line("F-1")
 
-    content = logged.get(
-        reverse("validation_purchases:integration_purchases")
-    ).content.decode()
+    content = logged.get(reverse("validation_purchases:integration_purchases")).content.decode()
 
     assert "SONT EN COURS" in content
     assert 'id="table_document"' not in content

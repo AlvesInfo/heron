@@ -1,4 +1,5 @@
 """Tests de l'écran des factures Pennylane en erreur"""
+
 import pytest
 from django.urls import reverse
 
@@ -25,9 +26,12 @@ def test_list_only_shows_active_errors(client, invoice):
 
     page = client.get(reverse(LIST_URL)).content.decode()
 
-    assert "F-1" in page and "37854937559040" in page
-    assert "&lt;i&gt;illisible" in page and "<i>illisible" not in page
-    assert "SANS-ERREUR" not in page and "INVALIDEE" not in page
+    assert "F-1" in page
+    assert "37854937559040" in page
+    assert "&lt;i&gt;illisible" in page
+    assert "<i>illisible" not in page
+    assert "SANS-ERREUR" not in page
+    assert "INVALIDEE" not in page
 
 
 def test_invalid(client, user, invoice):

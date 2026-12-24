@@ -304,11 +304,11 @@ class GenericExcel:
             self.worksheets.append(self.workbook.add_worksheet(sheet))
 
     def get_format(self, style):
-        """
-        Format des cellules, créé une seule fois par style : un format par cellule triple la durée
-        des gros exports
-            :param style: dictionnaire du style
-            :return: format xlsxwriter
+        """Format des cellules, créé une seule fois par style.
+
+        Un format par cellule triple la durée des gros exports.
+        :param style: dictionnaire du style
+        :return: format xlsxwriter.
         """
         # L'ordre du style compte : "border" puis "left" ne donne pas "left" puis "border"
         key = tuple(style.items()) if style else None
