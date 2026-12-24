@@ -16,7 +16,25 @@ modified by: Paulo ALVES
 from pathlib import Path
 from typing import AnyStr, Union
 
+from heron.loggers import LOGGER_INVOICES
+from apps.invoices.bin.pdf_url_fetcher import static_url_fetcher
 from apps.invoices.bin.playwright.browser_manager import get_browser_manager
+
+
+def route_static(route) -> None:
+    """
+    Répond aux requêtes de la page avec static_url_fetcher : Chromium ne sort jamais lui-même.
+    Une ressource refusée est journalisée et la facture est quand même générée.
+    :param route: requête interceptée par Playwright
+    """
+    try:
+        resource = static_url_fetcher(route.request.url)
+    except Exception as error:  # sans réponse à la requête, la page resterait bloquée
+        LOGGER_INVOICES.error("Ressource refusée dans une facture : %s", error)
+        route.abort("aborted")  # annule aussi une redirection, la facture reste affichée
+        return
+
+    route.fulfill(body=resource["string"], content_type=resource["mime_type"])
 
 
 def html_to_pdf(html_content: str, pdf_path: Union[Path, AnyStr], **kwargs) -> None:
@@ -37,6 +55,8 @@ def html_to_pdf(html_content: str, pdf_path: Union[Path, AnyStr], **kwargs) -> N
     page = manager.new_page()
 
     try:
+        page.route("**/*", route_static)
+
         # Correction du line-height : Chromium a un interlignage par defaut
         # plus grand que WeasyPrint. On aligne sur le rendu WeasyPrint (~1.2).
         css_fix = """<style>

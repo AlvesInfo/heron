@@ -5,6 +5,7 @@ import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.error import HTTPError
 
 import pytest
@@ -15,6 +16,7 @@ from apps.centers_clients.tests.test_identifiants_cosium import make
 from apps.centers_purchasing.models import ChildCenterPurchase
 from apps.invoices.bin import pdf_sumary, pdf_url_fetcher
 from apps.invoices.bin.pdf_url_fetcher import static_url_fetcher
+from apps.invoices.bin.playwright import pdf_utils
 from apps.invoices.models import (
     CentersInvoices,
     PartiesInvoices,
@@ -225,3 +227,39 @@ def test_tous_les_generateurs_sont_proteges():
 
     assert len(calls) == 13
     assert set(calls) == {"HTML(string=content, url_fetcher=static_url_fetcher)"}
+
+
+# PLAYWRIGHT =======================================================================================
+def test_playwright_ne_charge_que_les_statiques(static_server, tmp_path, monkeypatch):
+    """Toute requête de la page passe par static_url_fetcher : contenu fourni ou requête annulée"""
+    domain, hits = static_server
+    routes = {}
+    answers = []
+    page = SimpleNamespace(
+        route=lambda pattern, handler: routes.update({pattern: handler}),
+        set_content=lambda *_a, **_k: [
+            routes["**/*"](
+                SimpleNamespace(
+                    request=SimpleNamespace(url=url),
+                    fulfill=lambda **answer: answers.append(answer),
+                    abort=answers.append,
+                )
+            )
+            for url in (
+                f"{domain}/static/logo.png",
+                f"{domain}/media/secret.txt",
+                f"{domain}/static/redirection",
+                "http://exemple.test/script",
+            )
+        ],
+        pdf=lambda **_: None,
+        close=lambda: None,
+    )
+    monkeypatch.setattr(
+        pdf_utils, "get_browser_manager", lambda: SimpleNamespace(new_page=lambda: page)
+    )
+
+    pdf_utils.html_to_pdf("<p>facture</p>", tmp_path / "facture.pdf")
+
+    assert answers == [{"body": png(), "content_type": "image/png"}] + ["aborted"] * 3
+    assert hits == ["/static/logo.png", "/static/redirection"]

@@ -50,7 +50,7 @@ class BrowserManager:
         return self._browser
 
     def new_page(self):
-        return self.browser.new_page()
+        return self.browser.new_page(java_script_enabled=False)
 
     def close(self):
         if self._initialized:
