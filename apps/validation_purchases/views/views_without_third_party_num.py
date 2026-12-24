@@ -44,7 +44,6 @@ def purchase_without_suppliers(request):
             "supplier_ident",
         )
         .annotate(dcount=Count("uuid_identification")),
-        "form": UpdateThirdpartynumForm(),
         "margin_table": 50,
     }
 

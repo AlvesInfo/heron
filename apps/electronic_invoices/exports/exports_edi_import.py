@@ -109,6 +109,19 @@ def insert_invoices(trace) -> int:
                     f"déjà présente dans Heron pour le tiers {third_party_num}"
                 )
 
+            # Tiers pas encore choisi : même contrôle, sur l'identifiant du fournisseur
+            if (
+                not third_party_num
+                and EdiImport.objects.filter(
+                    supplier_ident=supplier_ident,
+                    invoice_number=invoice.invoice_number,
+                    invoice_year=invoice.invoice_year,
+                ).exists()
+            ):
+                raise ElectronicInvoiceError(
+                    f"déjà présente dans les imports EDI pour le fournisseur {supplier_ident}"
+                )
+
         except ElectronicInvoiceError as error:
             invoice.error, invoice.error_text = True, str(error)
             invoice.save(update_fields=["error", "error_text"])

@@ -209,6 +209,17 @@ def test_invoice_already_in_heron_is_not_exported(api, launch, edi):
     assert edi == []
 
 
+def test_unknown_supplier_invoice_is_not_exported_twice(api, launch, edi):
+    """Tables Pennylane vidées puis réimportées, alors que le premier lot attend son tiers"""
+    api.add(1, ubl("F-1", siren="555555555"))
+    launch()
+    ElectronicInvoice.objects.all().delete()
+    launch()
+
+    assert EdiImport.objects.count() == 1
+    assert "déjà présente dans les imports EDI" in ElectronicInvoice.objects.get().error_text
+
+
 def test_same_number_from_two_suppliers_waits_for_next_launch(api, launch, edi):
     api.add(1, ubl("F-1"))
     api.add(2, ubl("F-1", siren="555555555"))
