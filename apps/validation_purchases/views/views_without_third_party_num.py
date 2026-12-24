@@ -25,6 +25,7 @@ from apps.core.bin.change_traces import trace_change
 from apps.book.models import Society
 from apps.parameters.models import Category
 from apps.edi.models import EdiImport
+from apps.electronic_invoices.bin.edi_import_rows import FLOW_NAME
 from apps.validation_purchases.forms import UpdateThirdpartynumForm
 
 
@@ -98,10 +99,12 @@ def purchase_without_suppliers_update(request):
                 else:
                     data_dict.pop("supplier")
                     old_message = message
-                    update_kwargs = {
-                        "third_party_num": third_party_num,
-                        "supplier": society.name,
-                    }
+                    update_kwargs = {"third_party_num": third_party_num}
+
+                    # Pennylane : un tiers divers a plusieurs fournisseurs, chacun son relevé
+                    if data_dict.get("flow_name") != FLOW_NAME:
+                        update_kwargs["supplier"] = society.name
+
                     big_category_object = society.big_category_default
 
                     if not big_category_object:

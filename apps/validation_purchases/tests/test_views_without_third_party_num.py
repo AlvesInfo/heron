@@ -53,3 +53,27 @@ def test_search_returns_only_suppliers(logged):
     assert b"CHRO001" in response.content
     assert b"CLIE001" not in response.content
     assert b"9CHR001" not in response.content
+
+
+@pytest.mark.parametrize(
+    "flow_name, expected", [("Pennylane", {"OVH", "PLG"}), ("Edi", {"Chronopost"})]
+)
+def test_pennylane_supplier_keeps_its_name(logged, flow_name, expected):
+    """Tiers divers : chaque fournisseur Pennylane garde son groupe, donc son relevé"""
+    for name in ("OVH", "PLG"):
+        values = {
+            "uuid_identification": uuid4(),
+            "flow_name": flow_name,
+            "supplier": name,
+            "supplier_ident": f"FR{name}",
+        }
+        EdiImport.objects.create(**values, invoice_date=date(2026, 9, 1))
+        logged.post(
+            reverse("validation_purchases:purchase_without_suppliers_update"),
+            {**values, "third_party_num": "CHRO001"},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+    rows = EdiImport.objects.filter(third_party_num="CHRO001")
+    assert rows.count() == 2
+    assert set(rows.values_list("supplier", flat=True)) == expected

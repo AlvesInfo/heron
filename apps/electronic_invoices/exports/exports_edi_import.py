@@ -24,7 +24,7 @@ from apps.data_flux.trace import get_trace
 from apps.edi.bin.duplicates_check import check_invoice_exists
 from apps.edi.bin.edi_post_processing_pool import SQL_QTY, post_general, post_processing_all
 from apps.edi.bin.exclusions import set_exclusions
-from apps.edi.models import EdiImport
+from apps.edi.models import EdiImport, EdiImportControl
 from apps.electronic_invoices.bin.edi_import_rows import FLOW_NAME, get_edi_rows
 from apps.electronic_invoices.exceptions import ElectronicInvoiceError
 from apps.electronic_invoices.models import ElectronicInvoice
@@ -73,6 +73,29 @@ def get_supplier_ident(invoice, suppliers: dict) -> str:
     return next((item for item in identifiers if item in suppliers), identifiers[0])
 
 
+def get_statements() -> tuple[dict, dict]:
+    """
+    Regroupements par fournisseur et par mois de l'écran 2.1, pour les factures déjà reversées
+    :return: nom du fournisseur par identifiant, relevé saisi par (tiers, nom, mois)
+    """
+    names, controls = {}, {}
+
+    for supplier_ident, supplier, third_party_num, month, control in (
+        EdiImport.objects.filter(flow_name=FLOW_NAME)
+        .order_by("supplier_ident", "supplier")
+        .values_list(
+            "supplier_ident", "supplier", "third_party_num", "invoice_month", "uuid_control"
+        )
+        .distinct()
+    ):
+        names.setdefault(supplier_ident, supplier)
+
+        if control:
+            controls[(third_party_num, supplier, month)] = control
+
+    return names, controls
+
+
 def get_invoices_to_export():
     """Factures à reverser : ni déjà reversées, ni en erreur, ni invalidées"""
     return ElectronicInvoice.objects.filter(
@@ -87,6 +110,8 @@ def insert_invoices(trace) -> int:
     :return: nombre de factures reversées
     """
     suppliers = get_suppliers()
+    names, controls = get_statements()
+    to_check = set()
     exported, errors, done, numbers = [], [], set(), set()
     unknown = postponed = 0
     invoices = (
@@ -134,6 +159,18 @@ def insert_invoices(trace) -> int:
             postponed += 1
             continue
 
+        # Même nom et même relevé que les autres factures du fournisseur pour ce mois, sinon
+        # l'écran 2.1 les sépare
+        supplier = names.setdefault(supplier_ident, rows[0].supplier)
+        control = controls.get((third_party_num, supplier, invoice.invoice_date.replace(day=1)))
+
+        if control:
+            to_check.add(control)
+
+        for row in rows:
+            row.supplier = supplier
+            row.uuid_control_id = control
+
         if not third_party_num:
             for row in rows:
                 # Régime du tiers inconnu : les factures électroniques sont franco-françaises
@@ -148,6 +185,8 @@ def insert_invoices(trace) -> int:
         unknown += not third_party_num
 
     ElectronicInvoice.objects.filter(pk__in=exported).update(export=True)
+    # Le total intégré a changé : le relevé est à pointer de nouveau
+    EdiImportControl.objects.filter(uuid_identification__in=to_check).update(valid=False)
     # Avant les post-traitements : ils complètent eux-mêmes la trace en base
     summary = (
         f"{len(exported)} facture(s) reversée(s) dans les imports EDI, "
@@ -159,6 +198,9 @@ def insert_invoices(trace) -> int:
 
     if postponed:
         summary += f", {postponed} reportée(s) au prochain lancement (n° déjà dans ce lot)"
+
+    if to_check:
+        summary += f", {len(to_check)} relevé(s) à pointer de nouveau"
 
     trace.comment = "<br>".join([summary, *errors])
     trace.created_numbers_records = len(exported)

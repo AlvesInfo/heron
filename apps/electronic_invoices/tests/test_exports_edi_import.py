@@ -3,10 +3,11 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from django.urls import reverse
 
 from apps.book.models import Society
 from apps.data_flux.models import Trace
-from apps.edi.models import EdiImport
+from apps.edi.models import EdiImport, EdiImportControl
 from apps.electronic_invoices import tasks
 from apps.electronic_invoices.bin.edi_import_rows import get_edi_rows
 from apps.electronic_invoices.exceptions import ElectronicInvoiceError
@@ -218,6 +219,40 @@ def test_unknown_supplier_invoice_is_not_exported_twice(api, launch, edi):
 
     assert EdiImport.objects.count() == 1
     assert "déjà présente dans les imports EDI" in ElectronicInvoice.objects.get().error_text
+
+
+def test_invoices_are_grouped_by_supplier_and_month(api, launch, edi, client, user):
+    """Écran 2.1 : une ligne par fournisseur et par mois, à comparer au relevé reçu"""
+
+    def get_groups():
+        # Fait par les post-traitements EDI, simulés ici
+        for row in EdiImport.objects.all():
+            row.valid, row.third_party_num = True, "ETUI001"
+            row.save()
+        url = reverse("validation_purchases:integration_purchases")
+        return [
+            (row["supplier"], row["invoice_month"].month, row["qty_invoices"], row["uuid_control"])
+            for row in client.get(url).context["integration_purchases"]
+        ]
+
+    client.force_login(user, backend="django.contrib.auth.backends.ModelBackend")
+    october = ubl("F-3").replace(b"2026-09-15", b"2026-10-02")
+    api.add(1, ubl("F-1"))
+    api.add(2, ubl("F-2").replace("Étui &amp; Cie".encode(), b"ETUI ET CIE"))
+    api.add(3, october)
+    launch()
+    assert get_groups() == [("Étui & Cie", 9, 2, None), ("Étui & Cie", 10, 1, None)]
+
+    # Relevé de septembre saisi et validé, puis une facture de septembre arrive
+    control = EdiImportControl.objects.create(statement_without_tax=300, valid=True)
+    EdiImport.objects.filter(invoice_month=date(2026, 9, 1)).update(uuid_control=control)
+    api.add(4, ubl("F-4"))
+    assert "1 relevé(s) à pointer de nouveau" in launch().completion_message
+
+    uuid_control = control.uuid_identification
+    assert get_groups() == [("Étui & Cie", 9, 3, uuid_control), ("Étui & Cie", 10, 1, None)]
+    control.refresh_from_db()
+    assert control.valid is False
 
 
 def test_same_number_from_two_suppliers_waits_for_next_launch(api, launch, edi):
