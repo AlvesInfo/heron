@@ -33,13 +33,12 @@ def test_import_all_formats_without_duplicates(api, launch, settings, caplog):
     assert progress.completion_message in logs[-1]
     assert (progress.total_items, progress.processed_items, progress.failed_items) == (5, 5, 0)
     assert set(ElectronicInvoice.objects.values_list("pennylane_id", flat=True)) == {1, 2, 3, 4}
-    # Une ligne par facture dans la trace, avec son texte
+    # Les factures importées sont seulement comptées dans la trace
     trace = Trace.objects.get(flow_name="Pennylane")
     assert (trace.errors, trace.created_numbers_records) == (False, 4)
     assert trace.comment.split("<br>") == [
         progress.completion_message,
         "&lt;b&gt;6&lt;/b&gt; (Pennylane 6) : doublon ignoré, déjà en base",
-        *(f"&lt;b&gt;{i}&lt;/b&gt; (Pennylane {i}) : récupérée" for i in (1, 2, 3, 4)),
     ]
     line = ElectronicInvoice.objects.get(pennylane_id=1).lines.get()
     assert line.attributes.get().value == "Noir"
@@ -143,7 +142,7 @@ def test_404_on_a_file_is_traced_without_its_url(api, launch):
     lines = trace.comment.split("<br>")
     assert "HTTP 404" in error_text and FILES_HOST not in trace.comment
     assert trace.errors and lines[1].endswith(f"(Pennylane 1) : {error_text}")
-    assert lines[2].endswith("(Pennylane 2) : récupérée")
+    assert len(lines) == 2 and lines[0].startswith("1 facture(s) récupérée(s)")
 
 
 def test_404_on_the_list_is_traced(api, launch):
@@ -189,4 +188,4 @@ def test_invoices_received_before_an_interruption_are_traced(api, launch):
     assert launch().status == "failed"
 
     comment = Trace.objects.get(flow_name="Pennylane").comment
-    assert "Récupération interrompue" in comment and "(Pennylane 1) : récupérée" in comment
+    assert "Récupération interrompue" in comment and "1 facture(s) récupérée(s)" in comment

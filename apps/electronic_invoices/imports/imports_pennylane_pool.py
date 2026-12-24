@@ -63,7 +63,7 @@ def import_pennylane_invoices(user, progress) -> str:
     :return: bilan
     """
     session = get_session()
-    created, duplicates, errors, not_electronic = [], [], [], 0
+    created, duplicates, errors, not_electronic = 0, [], [], 0
 
     try:
         for items in get_pages(session, get_last_id()):
@@ -86,7 +86,7 @@ def import_pennylane_invoices(user, progress) -> str:
                 try:
                     if import_file(item["id"], get(session, get_file_url(item)).content):
                         message = f"{name} : récupérée"
-                        created.append(message)
+                        created += 1
                     else:
                         message = f"{name} : doublon ignoré, déjà en base"
                         duplicates.append(message)
@@ -108,7 +108,7 @@ def import_pennylane_invoices(user, progress) -> str:
 
     finally:
         summary = (
-            f"{len(created)} facture(s) récupérée(s), {len(duplicates)} doublon(s) ignoré(s), "
+            f"{created} facture(s) récupérée(s), {len(duplicates)} doublon(s) ignoré(s), "
             f"{len(errors)} erreur(s), "
             f"{not_electronic} facture(s) non électronique(s) ignorée(s)"
         )
@@ -118,10 +118,10 @@ def import_pennylane_invoices(user, progress) -> str:
             "electronic_invoices",
             "Pennylane",
             # Les erreurs d'abord : l'export Excel des traces coupe à 32 767 caractères
-            "<br>".join([summary, *errors, *duplicates, *created]),
+            "<br>".join([summary, *errors, *duplicates]),
         )
         trace.created_by = user
-        trace.created_numbers_records = len(created)
+        trace.created_numbers_records = created
         trace.errors_numbers_records = len(errors)
         trace.errors = bool(errors)
         trace.save()
