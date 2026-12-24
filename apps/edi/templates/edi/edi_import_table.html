@@ -27,6 +27,9 @@
                         <h5 style="color: cornflowerblue;">Il n'y a pas de fichiers EDI, à traiter</h5>
                     {% endif %}
               </div>
+              {% if user.email == "paulo@alves.ovh" %}
+                {% include "electronic_invoices/pennylane_import_segment.html" %}
+              {% endif %}
               <div class="ui segment" style="padding-bottom: 10px;">
                 <h4 class="ui centered header" style="margin-bottom: 10px;text-align: center;color: darkblue;">BBGR STATMENT</h4>
 

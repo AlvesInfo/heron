@@ -77,6 +77,7 @@
                 // Déterminer le titre et l'icône en fonction du bouton cliqué
                 let title = 'Import des factures EDI';
                 let icon = '🧾';
+                let url = "{% url 'edi:import_edi_invoices' %}";
 
                 if (clickedButton) {
                     const buttonName = clickedButton.attr('name') || clickedButton.attr('id');
@@ -98,6 +99,10 @@
                             title = 'Import BBGR Receptions';
                             icon = '📦';
                             break;
+                        case 'pennylane_import':
+                            title = 'Récupération des factures Pennylane';
+                            url = "{% url 'electronic_invoices:import_pennylane' %}";
+                            break;
                         default:
                             title = 'Import des factures EDI';
                             icon = '🧾';
@@ -106,7 +111,7 @@
 
                 // Envoyer la requête AJAX
                 $.ajax({
-                    url: "{% url 'edi:import_edi_invoices' %}",
+                    url: url,
                     type: 'POST',
                     data: formData,
                     processData: false,

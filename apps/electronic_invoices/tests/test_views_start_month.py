@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import ChangesTrace
+from apps.electronic_invoices.bin.import_state import get_import_state
 from apps.electronic_invoices.bin.start_month import START_MONTH, get_start_month
 from apps.parameters.models import Parameters
 
@@ -16,7 +17,7 @@ def test_start_month_is_required_then_saved(api, client, user):
     launch_url = reverse("electronic_invoices:import_pennylane")
     url = reverse("electronic_invoices:pennylane_start_month")
 
-    assert 'id="pennylane_form"' not in client.get(launch_url).content.decode()
+    assert get_import_state()["start_month"] is None
     assert client.post(launch_url).json() == {"success": False}
     page = client.get(url)
     assert "non renseigné" in page.content.decode()
@@ -32,7 +33,7 @@ def test_start_month_is_required_then_saved(api, client, user):
     assert "bien été enregistré" in page
     assert f'value="{value}" selected' in page
     assert ChangesTrace.objects.filter(db_table="parameters_parameters").count() == 1
-    assert 'id="pennylane_form"' in client.get(launch_url).content.decode()
+    assert get_import_state()["start_month"] == first_day
 
 
 def test_wrong_month_is_refused(api, client, user):

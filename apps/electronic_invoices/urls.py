@@ -15,7 +15,7 @@ from apps.electronic_invoices.views import (
 app_name = "apps.electronic_invoices"
 
 urlpatterns = [
-    # Récupération des factures
+    # Récupération des factures, lancée depuis l'écran des imports EDI
     path("import_pennylane/", import_pennylane, name="import_pennylane"),
     # Factures en erreur
     *[

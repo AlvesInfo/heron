@@ -29,6 +29,7 @@ from apps.edi.loops.imports_loop_pool import (
     import_launch_bbgr,
     get_all_import_checks_async,
 )
+from apps.electronic_invoices.bin.import_state import get_import_state
 
 IMPORT_TEMPLATE = "edi/edi_import.html"
 
@@ -41,11 +42,13 @@ def import_edi_invoices(request):
         "margin_table": 50,
         "titre_table": "Import des factures founisseurs EDI",
         "submit_url": "edi:import_edi_invoices",
+        "pennylane": get_import_state(),
     }
 
     in_action = have_action_in_progress()
 
     if in_action:
+        context["in_action"] = True
         set_message(
             request, 50, "Il y a des intégrations en cours, réessayez plus tard !"
         )

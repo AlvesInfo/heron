@@ -1,0 +1,25 @@
+<div class="ui segment" style="padding-bottom: 10px;text-align: center;">
+    <h4 class="ui centered header" style="margin-bottom: 10px;text-align: center;color: darkblue;">FACTURES PENNYLANE</h4>
+
+    <div class="ui clearing divider" style="margin-bottom: 10px;"></div>
+        {% if pennylane.token_missing %}
+            <h5 style="color: red;">Le jeton d'API Pennylane n'est pas configuré (PENNYLANE_API_TOKEN).</h5>
+        {% elif not pennylane.start_month %}
+            <h5 style="color: red;">
+                Le mois de démarrage n'est pas renseigné :
+                <a href="{% url 'electronic_invoices:pennylane_start_month' %}">choisir le mois</a>
+                avant de récupérer les factures.
+            </h5>
+        {% elif in_action or pennylane.in_progress %}
+            <h5 style="color: cornflowerblue;">Une intégration est déjà en cours, réessayez plus tard.</h5>
+        {% else %}
+            <button class="ui teal basic button"
+                    style="width: 230px;"
+                    type="submit"
+                    name="pennylane_import"
+                    id="pennylane_import">
+                IMPORT PENNYLANE
+            </button>
+            <p style="margin-top: 10px;">Factures datées à partir de {{ pennylane.start_month|date:"F Y" }}</p>
+        {% endif %}
+</div>
