@@ -7,13 +7,13 @@ requires-python = ">=3.14"
 
 dependencies = [
     # --- Framework & serveur
-    "django==5.2.18",
+    "django==5.2.20",
     "asgiref==3.12.1",  # importé directement (async_to_sync) ; Django 4.2 exige >= 3.6
     "uvicorn==0.54.0",  # Procfile
     "supervisor==4.3.0",  # supervisor.conf (loops d'import sur le serveur)
     "python-decouple==3.8",
     "psycopg2-binary==2.9.13",
-    "sqlparse==0.6.0",  # importé directement
+    "sqlparse==0.6.1",  # importé directement
     # --- Apps Django tierces (INSTALLED_APPS)
     "django-axes==8.3.1",  # 6.0+ : AXES_LOCKOUT_PARAMETERS et AxesStandaloneBackend (production)
     "django-celery-beat==2.9.0",
@@ -43,7 +43,7 @@ dependencies = [
     "xlrd==2.0.2",  # pandas engine xlrd
     "python-calamine==0.8.3",  # pandas engine calamine
     "pdfrw==0.4",
-    "pypdf2==3.0.1",  # lecture du fichier électronique joint aux PDF (apps/electronic_invoices)
+    "pypdf==7.4.2",  # lecture du fichier électronique joint aux PDF (apps/electronic_invoices)
     "weasyprint==64.0",
     "beautifulsoup4==4.15.0",
     "lxml==6.1.3",

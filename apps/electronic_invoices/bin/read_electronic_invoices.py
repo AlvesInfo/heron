@@ -18,7 +18,7 @@ from typing import Any
 
 from django.db import models
 from lxml import etree
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 
 from apps.electronic_invoices.exceptions import ElectronicInvoiceError
 from apps.electronic_invoices.models import ElectronicInvoice, ElectronicInvoiceLine

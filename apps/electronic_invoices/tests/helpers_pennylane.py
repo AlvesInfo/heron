@@ -4,7 +4,7 @@ import io
 import json
 
 import requests
-from PyPDF2 import PdfWriter
+from pypdf import PdfWriter
 
 from apps.electronic_invoices.bin.api_pennylane import INVOICES_URL
 from apps.electronic_invoices.parameters.columns_electronic_invoices import NAMESPACES
