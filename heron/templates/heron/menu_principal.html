@@ -173,6 +173,9 @@
                         <div class="ui link list">
                             <a href="{% url 'parameters:control_rebilling_list' %}" class="item">Controle Refacturation</a>
                         </div>
+                        <div class="ui link list">
+                            <a href="{% url 'electronic_invoices:pennylane_start_month' %}" class="item">Reprise Pennylane</a>
+                        </div>
                         {% if user.email == "paulo@alves.ovh" %}
                             <div class="ui link list">
                                 <a href="{% url 'parameters:functions_list' %}" class="item" style="color: red">Fonctions</a>
@@ -182,9 +185,6 @@
                             </div>
                             <div class="ui link list">
                                 <a href="{% url 'data_flux:processing_files' function_name='ACCOUNTS' %}" class="item" style="color: red">Import Axe PRO/Comptes</a>
-                            </div>
-                            <div class="ui link list">
-                                <a href="{% url 'electronic_invoices:pennylane_start_month' %}" class="item" style="color: red">Reprise Pennylane</a>
                             </div>
                         {% endif %}
                     </div>

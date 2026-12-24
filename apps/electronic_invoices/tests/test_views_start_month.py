@@ -20,6 +20,8 @@ def test_start_month_is_required_then_saved(api, client, user):
     assert client.post(launch_url).json() == {"success": False}
     page = client.get(url)
     assert "non renseigné" in page.content.decode()
+    # Paramétrage général : dans le menu de tous les utilisateurs
+    assert ">Reprise Pennylane</a>" in page.content.decode()
 
     first_day = timezone.localdate().replace(day=1)
     choices = page.context["form"].fields["periode"].choices
