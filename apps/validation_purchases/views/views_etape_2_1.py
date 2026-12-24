@@ -4,8 +4,7 @@ from django.db import connection, transaction
 from django.http import JsonResponse
 from django.shortcuts import render, redirect, reverse
 from django.views.generic import CreateView, UpdateView
-from django.db.models import Value, CharField, Q
-from django.db.models.functions import Coalesce, Cast
+from django.db.models import Q
 
 from heron.loggers import LOGGER_VIEWS
 from apps.core.bin.change_traces import ChangeTraceMixin, trace_mark_bulk_delete, trace_change
@@ -47,6 +46,14 @@ def integration_purchases(request):
     :return: view
     """
 
+    # En premier : les mises à jour qui suivent attendraient la fin de l'import
+    if get_in_progress():
+        context = {
+            "en_cours": True,
+            "titre_table": "DES INTEGRATIONS SONT EN COURS, PATIENTEZ...",
+        }
+        return render(request, "validation_purchases/integration_purchases.html", context=context)
+
     if EdiImport.objects.filter(Q(third_party_num="") | Q(third_party_num__isnull=True)).exists():
         return redirect(reverse("validation_purchases:purchase_without_suppliers"))
 
@@ -63,15 +70,6 @@ def integration_purchases(request):
     uuid_validation = create_edi_validation()
 
     sql_context_file = "apps/validation_purchases/sql_files/sql_integration_purchases.sql"
-
-    alls = not (
-        EdiImport.objects.annotate(
-            control=Coalesce(Cast("uuid_control", output_field=CharField()), Value(""))
-        )
-        .filter(Q(uuid_control__valid__isnull=True) | Q(uuid_control__valid=False))
-        .values("control")
-        .exists()
-    )
 
     with connection.cursor() as cursor:
         elements = query_file_dict_cursor(cursor, file_path=sql_context_file)
@@ -98,12 +96,7 @@ def integration_purchases(request):
             "nb_paging": 300,
             "legende": IconOriginChoice.objects.all(),
             "uuid_validation": uuid_validation,
-            "alls": alls,
         }
-
-    if get_in_progress():
-        context["en_cours"] = True
-        context["titre_table"] = "DES INTEGRATIONS SONT EN COURS, PATIENTEZ..."
 
     return render(request, "validation_purchases/integration_purchases.html", context=context)
 
