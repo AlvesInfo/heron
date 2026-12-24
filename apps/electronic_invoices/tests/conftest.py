@@ -19,11 +19,16 @@ def user(db):
 
 
 @pytest.fixture
-def api(monkeypatch, settings, tmp_path):
+def api(db, monkeypatch, settings, tmp_path):
     """Pennylane simulé et répertoires temporaires, sans le reversement EDI (fixture edi)"""
     from apps.electronic_invoices import tasks
+    from apps.electronic_invoices.bin.start_month import START_MONTH
     from apps.electronic_invoices.tests.helpers_pennylane import FakePennylane
+    from apps.parameters.models import Parameters
 
+    parameter = Parameters.objects.create(name=START_MONTH, char_01="2026-09-01")
+    # Réglé depuis longtemps, sinon toute la liste est relue
+    Parameters.objects.filter(pk=parameter.pk).update(modified_at="2026-01-01T00:00Z")
     settings.PENNYLANE_API_TOKEN = "jeton"
     settings.PENNYLANE_DIR = tmp_path / "processing"
     settings.BACKUP_PENNYLANE = tmp_path / "backup"

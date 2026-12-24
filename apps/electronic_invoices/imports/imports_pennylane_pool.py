@@ -16,14 +16,17 @@ from datetime import timedelta
 import requests
 from django.db.models import Max
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import escape
 
 from heron.loggers import LOGGER_EDI
 from apps.data_flux.trace import get_trace
 from apps.electronic_invoices.bin.api_pennylane import get, get_file_url, get_pages, get_session
 from apps.electronic_invoices.bin.make_insertion_electronic_invoices import import_file, save_error
+from apps.electronic_invoices.bin.start_month import START_MONTH, get_start_month
 from apps.electronic_invoices.exceptions import ElectronicInvoiceError
 from apps.electronic_invoices.models import ElectronicInvoice
+from apps.parameters.models import Parameters
 
 # Une facture illisible est retentée à chaque lancement pendant cette durée
 RETRY_DAYS = 60
@@ -35,6 +38,10 @@ def get_last_id() -> int | None:
     Les id suivent l'ordre de création dans Pennylane.
     """
     limit = timezone.now() - timedelta(days=RETRY_DAYS)
+
+    # Mois de démarrage changé depuis peu : les factures d'avant sont peut-être à reprendre
+    if Parameters.objects.filter(name=START_MONTH, modified_at__gte=limit).exists():
+        return None
 
     return ElectronicInvoice.objects.filter(created_at__lt=limit, xml__isnull=False).aggregate(
         last_id=Max("pennylane_id")
@@ -62,8 +69,13 @@ def import_pennylane_invoices(user, progress) -> str:
     :param progress: SSEProgress à mettre à jour
     :return: bilan
     """
+    start_month = get_start_month()
+
+    if start_month is None:
+        raise ElectronicInvoiceError("Mois de démarrage de la reprise Pennylane non renseigné")
+
     session = get_session()
-    created, duplicates, errors, not_electronic = 0, [], [], 0
+    created, duplicates, errors, not_electronic, too_old = 0, [], [], 0, 0
 
     try:
         for items in get_pages(session, get_last_id()):
@@ -76,9 +88,16 @@ def import_pennylane_invoices(user, progress) -> str:
             news = [item for item in items if item["id"] not in known]
             electronics = [item for item in news if get_file_url(item)]
             not_electronic += len(news) - len(electronics)
-            progress.total_items += len(electronics)
+            # Une facture sans date dans Pennylane est récupérée, plutôt que perdue
+            recents = [
+                item
+                for item in electronics
+                if not item.get("date") or item["date"] >= start_month.isoformat()
+            ]
+            too_old += len(electronics) - len(recents)
+            progress.total_items += len(recents)
 
-            for item in electronics:
+            for item in recents:
                 # Échappé : la jauge et les traces affichent ce libellé en HTML
                 name = escape(f"{item['invoice_number']} (Pennylane {item['id']})")
                 failed = 0
@@ -112,6 +131,13 @@ def import_pennylane_invoices(user, progress) -> str:
             f"{len(errors)} erreur(s), "
             f"{not_electronic} facture(s) non électronique(s) ignorée(s)"
         )
+
+        if too_old:
+            summary += (
+                f", {too_old} facture(s) antérieure(s) à {date_format(start_month, 'F Y')} "
+                "ignorée(s)"
+            )
+
         trace = get_trace(
             "Import factures électroniques Pennylane",
             "API Pennylane",

@@ -20,6 +20,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from apps.core.models import SSEProgress
+from apps.electronic_invoices.bin.start_month import get_start_month
 from apps.electronic_invoices.tasks import launch_pennylane_import
 
 IMPORT_TEMPLATE = "electronic_invoices/pennylane_import.html"
@@ -34,9 +35,10 @@ def import_pennylane(request):
         status="in_progress",
         started_at__gte=timezone.now() - timedelta(hours=2),
     ).exists()
+    start_month = get_start_month()
 
     if request.method == "POST":
-        if in_progress or not settings.PENNYLANE_API_TOKEN:
+        if in_progress or not settings.PENNYLANE_API_TOKEN or not start_month:
             return JsonResponse({"success": False})
 
         progress = SSEProgress.objects.create(
@@ -56,6 +58,7 @@ def import_pennylane(request):
         "titre_table": "Récupération des factures électroniques Pennylane",
         "in_progress": in_progress,
         "token_missing": not settings.PENNYLANE_API_TOKEN,
+        "start_month": start_month,
     }
 
     return render(request, IMPORT_TEMPLATE, context=context)

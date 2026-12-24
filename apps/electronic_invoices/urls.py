@@ -8,6 +8,8 @@ from apps.electronic_invoices.views import (
     pennylane_error_invalid,
     # FACTURES EN ATTENTE
     pennylane_pending_list,
+    # MOIS DE DEMARRAGE
+    pennylane_start_month,
 )
 
 app_name = "apps.electronic_invoices"
@@ -30,4 +32,6 @@ urlpatterns = [
     ],
     # Factures en attente de reversement dans les imports EDI
     path("pennylane_pending_list/", pennylane_pending_list, name="pennylane_pending_list"),
+    # Mois à partir duquel les factures sont reprises
+    path("pennylane_start_month/", pennylane_start_month, name="pennylane_start_month"),
 ]

@@ -7,8 +7,10 @@ from django.utils import timezone
 
 from apps.data_flux.models import Trace
 from apps.electronic_invoices.bin.api_pennylane import INVOICES_URL
+from apps.electronic_invoices.bin.start_month import START_MONTH
 from apps.electronic_invoices.models import ElectronicInvoice
 from apps.electronic_invoices.tests.helpers_pennylane import FILES_HOST, cii, pdf, ubl
+from apps.parameters.models import Parameters
 
 
 def test_import_all_formats_without_duplicates(api, launch, settings, caplog):
@@ -171,6 +173,42 @@ def test_only_recent_invoices_are_read_again(api, launch):
     api.calls.clear()
     assert launch().failed_items == 1
     assert {url for url, _ in api.calls} == {INVOICES_URL, FILES_HOST + "3"}
+
+
+def test_invoices_before_start_month_are_ignored(api, launch):
+    """Rien n'est téléchargé avant le mois de démarrage, une facture sans date est gardée"""
+    api.add(1, ubl("F-1"), date="2026-08-31")
+    api.add(2, ubl("F-2"), date="2026-09-01")
+    api.add(3, ubl("F-3"), date=None)
+
+    progress = launch()
+
+    assert set(ElectronicInvoice.objects.values_list("pennylane_id", flat=True)) == {2, 3}
+    assert progress.total_items == 2
+    assert "1 facture(s) antérieure(s) à septembre 2026 ignorée(s)" in progress.completion_message
+    assert FILES_HOST + "1" not in {url for url, _ in api.calls}
+
+
+def test_earlier_start_month_is_taken_even_after_retry_days(api, launch):
+    """Mois avancé dans le passé : les factures d'avant sont reprises, même longtemps après"""
+    api.add(1, ubl("F-1"), date="2026-08-31")
+    api.add(2, ubl("F-2"), date="2026-09-01")
+    launch()
+    ElectronicInvoice.objects.update(created_at=timezone.now() - timedelta(days=90))
+    parameter = Parameters.objects.get(name=START_MONTH)
+    parameter.char_01 = "2026-08-01"
+    parameter.save()
+    launch()
+
+    assert ElectronicInvoice.objects.count() == 2
+
+
+def test_import_needs_start_month(api, launch):
+    Parameters.objects.filter(name=START_MONTH).update(char_01=None)
+    api.add(1, ubl())
+
+    assert launch().status == "failed"
+    assert api.calls == []
 
 
 def test_api_error_is_reported(api, launch, monkeypatch):
