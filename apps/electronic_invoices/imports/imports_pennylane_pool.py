@@ -89,7 +89,7 @@ def import_pennylane_invoices(user, progress) -> str:
 
     summary = (
         f"{created} facture(s) récupérée(s), {len(duplicates)} doublon(s) ignoré(s), "
-        f"{len(errors)} erreur(s), {not_electronic} facture(s) sans fichier électronique"
+        f"{len(errors)} erreur(s), {not_electronic} facture(s) non électronique(s) ignorée(s)"
     )
     trace = get_trace(
         "Import factures électroniques Pennylane",

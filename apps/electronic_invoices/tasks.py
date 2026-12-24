@@ -43,6 +43,8 @@ def launch_pennylane_import(user_pk, job_id):
 
     progress.completion_message = summary
     progress.mark_as_completed()
-    LOGGER_EDI.warning("Pennylane : %s in : %.1f s", summary, time.time() - start)
+    LOGGER_EDI.warning(
+        "Pennylane : récupération terminée en %.1f s. %s", time.time() - start, summary
+    )
 
     return {"Pennylane": summary}
