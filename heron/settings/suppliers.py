@@ -111,6 +111,9 @@ SAGE_YOOZ_REFAC0 = lazy_mkdir("files/processing/suppliers_invoices_files/SAGE_YO
 # REPERTOIRE IMPORT FICHIERS AXE PRO / ARTICLES / COMPTES
 IMPORT_ACCOUNTS = lazy_mkdir("files/processing/suppliers_invoices_files/IMPORT_ACCOUNTS")
 
+# REPERTOIRE DE TRAITEMENT DES FACTURES ELECTRONIQUES PENNYLANE
+PENNYLANE_DIR = lazy_mkdir("files/processing/suppliers_invoices_files/PENNYLANE")
+
 # ==================================================================================================
 # BACKUP DE DEPLACEMENT DES FICHIERS IMPORTES
 # ==================================================================================================
@@ -210,3 +213,6 @@ BACKUP_SAGE_YOOZ_REFAC0 = lazy_mkdir("files/backup/suppliers_invoices_files/SAGE
 
 # REPERTOIRE BACKUP FICHIERS AXE PRO / ARTICLES / COMPTES
 BACKUP_IMPORT_ACCOUNTS = lazy_mkdir("files/backup/suppliers_invoices_files/IMPORT_ACCOUNTS")
+
+# REPERTOIRE BACKUP DES FACTURES ELECTRONIQUES PENNYLANE
+BACKUP_PENNYLANE = lazy_mkdir("files/backup/suppliers_invoices_files/PENNYLANE")

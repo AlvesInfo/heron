@@ -1,0 +1,29 @@
+{% extends "heron/table_courant.html" %}
+
+{% block table %}
+
+<div class="three wide column"></div>
+
+<div class="ten wide column">
+
+    <div id="pennylane_launch" class="ui segment" style="padding-bottom: 10px;text-align: center;">
+        {% if token_missing %}
+            <h5 style="color: red;">Le jeton d'API Pennylane n'est pas configuré (PENNYLANE_API_TOKEN).</h5>
+        {% elif in_progress %}
+            <h5 style="color: cornflowerblue;">Une récupération est déjà en cours, réessayez plus tard.</h5>
+        {% else %}
+            <form id="pennylane_form" action="" method="post">
+                {% csrf_token %}
+                <button class="ui teal basic button" type="submit">
+                    RECUPERER LES FACTURES PENNYLANE
+                </button>
+            </form>
+        {% endif %}
+    </div>
+
+    <!-- Conteneur pour la jauge de progression -->
+    <div id="progress-container" style="display: none; margin-top: 20px;"></div>
+
+</div>
+
+{% endblock table %}

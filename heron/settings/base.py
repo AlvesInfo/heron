@@ -129,6 +129,7 @@ LOCAL_APPS = [
     "apps.od",
     "apps.countries",
     "apps.edi",
+    "apps.electronic_invoices",
     "apps.formations",
     "apps.groups",
     "apps.import_files",
@@ -352,6 +353,9 @@ FACTURX_API_KEY = config("FACTURX_API_KEY", default="")
 FACTURX_PROFILE = config("FACTURX_PROFILE", default="EN16931")
 FACTURX_TIMEOUT = config("FACTURX_TIMEOUT", default=180, cast=int)
 FACTURX_VALIDATE = config("FACTURX_VALIDATE", default=True, cast=bool)
+
+# API PENNYLANE (jeton en lecture seule, un jeton par société Pennylane)
+PENNYLANE_API_TOKEN = config("PENNYLANE_API_TOKEN", default="")
 
 CELERYD_MAX_MEMORY_PER_CHILD = 512000  # Limite mémoire en KB (500MB)
 CELERYD_MAX_TASKS_PER_CHILD = 100  # Redémarre le worker après 100 tâches

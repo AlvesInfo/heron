@@ -284,6 +284,9 @@
                             <a href="{% url 'compta:publicity_launch' %}" class="item">04. Publicité</a>
                             <a href="{% url 'compta:services_launch' %}" class="item">05. Prestations</a>
                             <a href="{% url 'rfa:rfa_generation' %}" class="item">06. RFA</a>
+                            {% if user.email == "paulo@alves.ovh" %}
+                                <a href="{% url 'electronic_invoices:import_pennylane' %}" class="item">07. Factures Pennylane</a>
+                            {% endif %}
                         </div>
                     </div>
                 </div>

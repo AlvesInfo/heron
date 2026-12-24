@@ -87,6 +87,13 @@ urlpatterns = [
             include(("apps.edi.urls", "apps.edi"), namespace="edi"),
         ),
         path(
+            "electronic_invoices/",
+            include(
+                ("apps.electronic_invoices.urls", "apps.electronic_invoices"),
+                namespace="electronic_invoices",
+            ),
+        ),
+        path(
             "groups/",
             include(("apps.groups.urls", "apps.groups"), namespace="groups"),
         ),

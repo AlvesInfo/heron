@@ -1,0 +1,50 @@
+"""Fixtures propres aux tests de l'app electronic_invoices
+
+Les modules de l'app sont importés dans les fixtures : pytest lit ce fichier avant que Django
+soit prêt.
+"""
+from uuid import uuid4
+
+import pytest
+import requests
+from django.contrib.auth import get_user_model
+
+
+@pytest.fixture
+def user(db):
+    """Utilisateur connecté"""
+    return get_user_model().objects.create(
+        username="pennylane", email="pennylane@example.com", is_active=True, is_staff=True
+    )
+
+
+@pytest.fixture
+def api(monkeypatch, settings, tmp_path):
+    """Pennylane simulé et répertoires temporaires"""
+    from apps.electronic_invoices.tests.helpers_pennylane import FakePennylane
+
+    settings.PENNYLANE_API_TOKEN = "jeton"
+    settings.PENNYLANE_DIR = tmp_path / "processing"
+    settings.BACKUP_PENNYLANE = tmp_path / "backup"
+    fake = FakePennylane()
+    monkeypatch.setattr(
+        requests.Session, "get", lambda _, url, **kwargs: fake.get(url, **kwargs)
+    )
+    return fake
+
+
+@pytest.fixture
+def launch(user):
+    """Lance la récupération et renvoie sa progression"""
+    from apps.core.models import SSEProgress
+    from apps.electronic_invoices.tasks import launch_pennylane_import
+
+    def run():
+        progress = SSEProgress.objects.create(
+            job_id=str(uuid4()), user=user, task_type="pennylane_import"
+        )
+        launch_pennylane_import(user.pk, progress.job_id)
+        progress.refresh_from_db()
+        return progress
+
+    return run
